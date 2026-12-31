@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+from compression_panel import CompressionPanel
 from converter_panel import ConverterPanel
 from gif_panel import GifPanel
 from aqua_theme import LIGHT, DARK, WidgetPalette, load_theme, save_theme
@@ -24,8 +25,8 @@ APP_STARTED_AT = time.perf_counter()
 
 
 APP_NAME = "AquaLink"
-APP_VERSION = "6.0.0"
-APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar, converter e criar GIFs"
+APP_VERSION = "6.1.0"
+APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar, converter e comprimir"
 
 VIDEO_MODE = "Vídeo + áudio (MP4)"
 VIDEO_ONLY_MODE = "Somente vídeo (sem áudio)"
@@ -408,6 +409,7 @@ class DownloaderApp:
         self.configure_styles()
         self.converter.configure_styles()
         self.gif_creator.configure_styles()
+        self.compressor.configure_styles()
         for selected, button in self.theme_buttons.items():
             button.configure(bg=COLORS["panel_alt"] if selected == name else COLORS["glass"],
                              fg=COLORS["sun"] if selected == name and name == "dark" else COLORS["water_dark"],
@@ -447,9 +449,13 @@ class DownloaderApp:
         self.gif_creator = GifPanel(self.notebook, self.ffmpeg_path, self.ffprobe_path, COLORS,
                                    on_busy=self.refresh_status)
         self.notebook.add(self.gif_creator, text="▧  Criar GIFs")
+        self.compressor = CompressionPanel(self.notebook, self.ffmpeg_path, self.ffprobe_path,
+                                           COLORS, on_busy=self.refresh_status)
+        self.notebook.add(self.compressor, text="Comprimir vídeos")
         self.root.bind("<Control-Key-1>", lambda event: self.notebook.select(0))
         self.root.bind("<Control-Key-2>", lambda event: self.notebook.select(1))
         self.root.bind("<Control-Key-3>", lambda event: self.notebook.select(2))
+        self.root.bind("<Control-Key-4>", lambda event: self.notebook.select(3))
         self.update_output_mode()
         self.log(f"{APP_NAME} {APP_VERSION} iniciado.")
         self.log("Cole links para baixar, converta arquivos ou monte uma sequência em Criar GIFs.")
@@ -600,10 +606,13 @@ class DownloaderApp:
         download = self.is_running
         convert = hasattr(self, "converter") and self.converter.is_running
         gif = hasattr(self, "gif_creator") and self.gif_creator.is_running
+        compress = hasattr(self, "compressor") and self.compressor.is_running
         if self.startup_pending:
             text = "Preparando ferramentas"
         elif self.engine_updating:
             text = "Atualizando motor"
+        elif compress:
+            text = "Processando mídia em paralelo" if download or convert or gif else "Comprimindo vídeos"
         elif gif and (download or convert):
             text = "Processando mídia e GIF"
         elif gif:
@@ -619,7 +628,7 @@ class DownloaderApp:
         else:
             text = "Tudo pronto"
         self.status_label.configure(text=text)
-        self.status_dot.configure(fg=COLORS["water"] if download or convert or gif or self.engine_updating or self.startup_pending
+        self.status_dot.configure(fg=COLORS["water"] if download or convert or gif or compress or self.engine_updating or self.startup_pending
                                   else COLORS["success"] if self.startup_ready else COLORS["danger"])
 
     def paste_urls(self):
@@ -640,11 +649,13 @@ class DownloaderApp:
             self.stop_downloads()
         self.converter.stop()
         self.gif_creator.stop()
+        self.compressor.stop()
         self.root.withdraw()
         self.wait_for_close()
 
     def wait_for_close(self):
-        if self.is_running or self.converter.is_running or self.gif_creator.is_running or self.engine_updating:
+        if (self.is_running or self.converter.is_running or self.gif_creator.is_running
+                or self.compressor.is_running or self.engine_updating):
             self.root.after(100, self.wait_for_close)
         else:
             self.root.destroy()

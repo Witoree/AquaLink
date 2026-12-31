@@ -1,7 +1,8 @@
-AQUALINK 6.0.0
+AQUALINK 6.1.0
 Baixar e converter, no seu computador.
 
 NOVIDADES
+- Nova aba Comprimir vídeos, com fila em lote e limite de tamanho por vídeo.
 - Conversor com MP4, MKV, MOV, WebM, AVI e GIF.
 - Áudio em M4A, MP3, WAV, FLAC, AAC, OGG, Opus, AIFF e WMA.
 - Nova aba Criar GIFs: fotos em sequência, com ordem visível e ajustável.
@@ -16,13 +17,13 @@ NOVIDADES
 - Motor oficial yt-dlp 2026.10.23.233055, verificado por SHA-256.
 
 COMO ABRIR
-EXE: abra AquaLink-6.0.0.exe. Na primeira vez, ele prepara os arquivos em
+EXE: abra AquaLink-6.1.0.exe. Na primeira vez, ele prepara os arquivos em
 %LOCALAPPDATA%\AquaLink\app. Uma pequena janela mostra o andamento.
 Nas próximas aberturas, os arquivos prontos são reutilizados.
 Não exige instalar Python e não exige acesso de administrador.
 
 ZIP PORTÁTIL: extraia o ZIP inteiro e abra AquaLink.exe dentro da pasta
-AquaLink-6.0.0. Mantenha a pasta _internal junto ao executável.
+AquaLink-6.1.0. Mantenha a pasta _internal junto ao executável.
 A versão ZIP já está descompactada após extração e abre diretamente.
 
 BAIXAR
@@ -60,9 +61,18 @@ Na lateral direita, ajuste o tempo por imagem, tamanho, enquadramento e
 repetição. Tempos menores deixam a animação mais rápida.
 Escolha a pasta e crie o GIF. As fotos originais são preservadas.
 
+COMPRIMIR VÍDEOS
+Abra a aba Comprimir vídeos no topo. Adicione arquivos ou uma pasta de vídeos.
+Ajuste o limite por arquivo no controle deslizante ou digite o valor em MB.
+Escolha a pasta de saída e clique em Comprimir em lote. Cada resultado fica
+em MP4. Metas pequenas podem reduzir a qualidade, os quadros e o áudio.
+O app mantém os arquivos originais, exibe o tamanho de cada resultado e
+avisa se um vídeo inteiro não couber no limite escolhido.
+
 TEMA E ATALHOS
 Claro/Escuro no cabeçalho. A preferência é lembrada na próxima abertura.
 Ctrl+1: Baixar mídia. Ctrl+2: Converter arquivos. Ctrl+3: Criar GIFs.
+Ctrl+4: Comprimir vídeos.
 Delete na fila do conversor: remover a seleção.
 
 FERRAMENTAS

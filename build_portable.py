@@ -18,7 +18,7 @@ import uuid
 import zipfile
 
 SOURCE = Path(__file__).resolve().parent
-VERSION = "6.0.0"
+VERSION = "6.1.0"
 
 
 def digest(path):
@@ -104,7 +104,7 @@ def main():
     parser.add_argument("--tools-dir", type=Path, default=SOURCE / "bin", help="Pasta com yt-dlp, FFmpeg, FFprobe e Node")
     parser.add_argument("--output-root", type=Path, default=SOURCE / "release", help="Pasta que receberá uma nova subpasta por build")
     parser.add_argument("--work-root", type=Path, default=SOURCE / "build", help="Pasta de trabalho; cada build usa uma subpasta nova")
-    parser.add_argument("--stem", default="AquaLink-6.0.0", help="Nome-base dos arquivos gerados")
+    parser.add_argument("--stem", default=f"AquaLink-{VERSION}", help="Nome-base dos arquivos gerados")
     parser.add_argument("--portable-only", action="store_true", help="Gera apenas a pasta e ZIP portáteis, sem compilar C#")
     parser.add_argument("--csc", help="Caminho de csc.exe do .NET Framework 4.x")
     parser.add_argument("--check-only", action="store_true", help="Verifica dependências sem compilar")

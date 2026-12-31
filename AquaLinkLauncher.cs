@@ -12,11 +12,11 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("AquaLink")]
-[assembly: AssemblyDescription("AquaLink 6.0.0 — baixar, converter e criar GIFs")]
+[assembly: AssemblyDescription("AquaLink 6.1.0 — baixar, converter e comprimir")]
 [assembly: AssemblyCompany("AquaLink")]
 [assembly: AssemblyProduct("AquaLink")]
-[assembly: AssemblyVersion("6.0.0.0")]
-[assembly: AssemblyFileVersion("6.0.0.0")]
+[assembly: AssemblyVersion("6.1.0.0")]
+[assembly: AssemblyFileVersion("6.1.0.0")]
 
 internal sealed class BundleFile
 {
@@ -34,7 +34,7 @@ internal sealed class PrepareWindow : Form
     private int lastReported = -1;
     internal PrepareWindow()
     {
-        Text = "AquaLink 6.0.0";
+        Text = "AquaLink 6.1.0";
         ClientSize = new Size(464, 208);
         AutoScaleMode = AutoScaleMode.Dpi;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -56,7 +56,7 @@ internal sealed class PrepareWindow : Form
         title.Size = new Size(390, 40);
         Controls.Add(title);
         Label subtitle = new Label();
-        subtitle.Text = "6.0.0  /  BAIXAR · CONVERTER · CRIAR GIFS";
+        subtitle.Text = "6.1.0  /  BAIXAR · CONVERTER · COMPRIMIR";
         subtitle.Font = new Font("Segoe UI", 8, FontStyle.Bold);
         subtitle.ForeColor = Color.FromArgb(76, 204, 219);
         subtitle.Location = new Point(27, 66);
@@ -170,7 +170,7 @@ internal static class AquaLinkLauncher
         {
             if (!prepareOnly)
                 MessageBox.Show("Não foi possível abrir o AquaLink.\n\n" + error.Message + "\n\nVocê também pode usar a versão portátil em ZIP.",
-                    "AquaLink 6.0.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "AquaLink 6.1.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

@@ -33,8 +33,9 @@ def run(app_module, folder, headless=False):
         assert ui.js_runtime, 'JavaScript missing'
         assert Path(app_module.bundled_path('aqualink.ico')).is_file(), 'Icon missing'
         assert ui.session_choice.get() == 'Sem sessão', 'Unexpected authentication default'
-        assert len(ui.notebook.tabs()) == 3, 'GIF tab missing'
+        assert len(ui.notebook.tabs()) == 4, 'Expected four media tabs'
         assert ui.gif_creator.winfo_exists(), 'GIF controls missing'
+        assert ui.notebook.tab(ui.compressor, 'text') == 'Comprimir vídeos', 'Compression tab missing'
         for theme in ('dark', 'light'):
             ui.set_theme(theme, persist=False)
             root.update_idletasks()
@@ -46,7 +47,7 @@ def run(app_module, folder, headless=False):
                 assert widget.winfo_height() > 12, 'Collapsed control'
         if headless:
             assert root.state() == 'withdrawn', 'Diagnostic window must stay hidden'
-        report['checks'].append('Three tabs, themes, session controls, icon and runtime')
+        report['checks'].append('Four media tabs, themes, session controls, icon and runtime')
         report['app_version'] = app_module.APP_VERSION
         report['engine_version'] = ui.binary_version(ui.ytdlp_path)
         report['js_runtime'] = ui.js_runtime.split(':', 1)[0]
@@ -56,6 +57,12 @@ def run(app_module, folder, headless=False):
                         'color=c=blue:s=160x120:d=1', '-f', 'lavfi', '-i',
                         'sine=frequency=600:duration=1', '-c:v', 'libx264', '-pix_fmt',
                         'yuv420p', '-c:a', 'aac', str(fixture)], check=True, creationflags=flags)
+        from video_compressor import MB, compress_video
+        compressed, size, muted = compress_video(ui.ffmpeg_path, ui.ffprobe_path, fixture,
+                                                 folder / 'compressed', MB)
+        assert not muted and 0 < compressed.stat().st_size == size <= MB
+        report['checks'].append('Compress to MP4 with a checked size limit')
+
         class Quiet(http.server.SimpleHTTPRequestHandler):
             def log_message(self, *_args):
                 pass

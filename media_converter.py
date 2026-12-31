@@ -362,11 +362,11 @@ def _run_ffmpeg(command, duration, cancel_event, on_progress, on_log):
             process.stdout.close()
 
 
-def _publish_no_replace(temporary, output_dir, stem, extension, cancel_event):
+def _publish_no_replace(temporary, output_dir, stem, extension, cancel_event, label="convertido"):
     for index in range(1, 100000):
         _check_cancel(cancel_event)
         suffix = "" if index == 1 else f" ({index})"
-        destination = output_dir / f"{stem} - convertido{suffix}.{extension}"
+        destination = output_dir / f"{stem} - {label}{suffix}.{extension}"
         try:
             if os.name == "nt":
                 # Windows rename is atomic and refuses an existing destination.
