@@ -1,5 +1,11 @@
-AQUA / LINK 4.0.0
+AQUA / LINK 4.0.1
 Baixar e converter, no seu computador.
+
+APARÊNCIA
+Use o sol no cabeçalho para o modo claro e a lua para o modo escuro.
+O tema escuro combina azul oceano, ciano e verde-água no estilo Aero.
+A escolha é lembrada na próxima abertura. A troca de tema mantém links,
+filas e configurações e também pode ser feita durante uma operação.
 
 BAIXAR MÍDIA
 Cole um link por linha. Escolha vídeo completo em MP4 (melhor qualidade,

@@ -52,13 +52,13 @@ class ConverterPanel(tk.Frame):
 
     def _button(self, master, text, command, *, primary=False, danger=False, compact=False):
         c = self.colors
-        bg = c["water_dark"] if primary else c["sky_light"]
-        fg = c["white"] if primary else (c["danger"] if danger else c["navy"])
+        bg = c["primary"] if primary else c["sky_light"]
+        fg = c["on_accent"] if primary else (c["danger"] if danger else c["navy"])
         button = tk.Button(master, text=text, command=command, font=("Segoe UI Semibold", 10),
-                           bg=bg, fg=fg, activebackground=c["water"] if primary else c["panel_alt"],
+                           bg=bg, fg=fg, activebackground=c["primary_hover"] if primary else c["panel_alt"],
                            activeforeground=fg, relief="flat", bd=0, highlightthickness=0,
                            padx=12 if compact else 18, pady=6 if compact else 8,
-                           cursor="hand2", disabledforeground="#8da8b0")
+                           cursor="hand2", disabledforeground=c["disabled"])
         return button
 
     def _card(self, master):
@@ -98,16 +98,7 @@ class ConverterPanel(tk.Frame):
         queue_frame.grid(row=2, column=0, sticky="nsew", padx=17)
         queue_frame.columnconfigure(0, weight=1)
         queue_frame.rowconfigure(0, weight=1)
-        style = ttk.Style(self)
-        style.configure("AquaConvert.Treeview", background=c["panel"], fieldbackground=c["panel"],
-                        foreground=c["navy"], rowheight=34, font=("Segoe UI", 10), borderwidth=0)
-        style.configure("AquaConvert.Treeview.Heading", background=c["panel_alt"], foreground=c["muted"],
-                        font=("Segoe UI Semibold", 9), relief="flat")
-        style.map("AquaConvert.Treeview", background=[("selected", "#bdeaf5")],
-                  foreground=[("selected", c["navy"])])
-        style.configure("AquaConvert.Horizontal.TProgressbar", troughcolor=c["panel_alt"],
-                        background=c["lime"], lightcolor=c["lime"], darkcolor=c["lime_dark"],
-                        bordercolor=c["panel_alt"], thickness=9)
+        self.configure_styles()
         self.files_tree = ttk.Treeview(queue_frame, columns=("file", "type", "status"), show="headings",
                                        height=5, selectmode="extended", style="AquaConvert.Treeview")
         self.files_tree.heading("file", text="ARQUIVO", anchor="w")
@@ -241,6 +232,23 @@ class ConverterPanel(tk.Frame):
         self.open_button = self._button(settings_card, "Abrir pasta de saída  ↗", self._open_output, compact=True)
         self.open_button.grid(row=9, column=0, sticky="ew", padx=18, pady=(0, 12))
         self._mode_changed()
+
+    def configure_styles(self):
+        c = self.colors
+        style = ttk.Style(self)
+        style.configure("AquaConvert.Treeview", background=c["panel"], fieldbackground=c["panel"],
+                        foreground=c["navy"], rowheight=34, font=("Segoe UI", 10), borderwidth=0,
+                        bordercolor=c["line"], lightcolor=c["line"], darkcolor=c["line"])
+        style.configure("AquaConvert.Treeview.Heading", background=c["panel_alt"], foreground=c["muted"],
+                        font=("Segoe UI Semibold", 9), relief="flat")
+        style.map("AquaConvert.Treeview", background=[("selected", c["tree_selection"])],
+                  foreground=[("selected", c["navy"])])
+        style.configure("AquaConvert.Horizontal.TProgressbar", troughcolor=c["panel_alt"],
+                        background=c["lime"], lightcolor=c["lime"], darkcolor=c["lime_dark"],
+                        bordercolor=c["panel_alt"], thickness=9)
+        if hasattr(self, "files_tree"):
+            self.files_tree.tag_configure("done", foreground=c["success"])
+            self.files_tree.tag_configure("error", foreground=c["danger"])
 
     def _choose_files(self):
         if self.is_running:

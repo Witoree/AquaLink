@@ -14,10 +14,11 @@ from urllib.parse import urlparse
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from converter_panel import ConverterPanel
+from aqua_theme import LIGHT, DARK, WidgetPalette, load_theme, save_theme
 
 
 APP_NAME = "AquaLink"
-APP_VERSION = "4.0.0"
+APP_VERSION = "4.0.1"
 APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar e converter"
 YTDLP_DOWNLOAD_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
 YTDLP_SUMS_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
@@ -32,25 +33,7 @@ AUDIO_QUALITY_OPTIONS = (
 )
 
 
-COLORS = {
-    "sky": "#8fddff",
-    "sky_light": "#e8faff",
-    "water": "#099bc0",
-    "water_dark": "#07688c",
-    "lime": "#81c94a",
-    "lime_dark": "#3f9d56",
-    "sun": "#fff38a",
-    "bg": "#e7f5f8",
-    "panel": "#fbfeff",
-    "panel_alt": "#e3f4f7",
-    "white": "#ffffff",
-    "line": "#b4d7df",
-    "navy": "#133d53",
-    "muted": "#4c7181",
-    "success": "#2e9f68",
-    "danger": "#d65268",
-    "console": "#123847",
-}
+COLORS = dict(LIGHT)
 
 
 PLATFORMS = (
@@ -116,9 +99,9 @@ def valid_public_url(url):
 class HoverButton(tk.Button):
     def __init__(self, master, *, primary=False, danger=False, compact=False, **kwargs):
         if danger:
-            bg, fg, active = COLORS["white"], COLORS["danger"], "#ffe7ec"
+            bg, fg, active = COLORS["white"], COLORS["danger"], COLORS["danger_hover"]
         elif primary:
-            bg, fg, active = COLORS["water"], COLORS["white"], COLORS["water_dark"]
+            bg, fg, active = COLORS["primary"], COLORS["on_accent"], COLORS["primary_hover"]
         else:
             bg, fg, active = COLORS["white"], COLORS["navy"], COLORS["sky_light"]
         super().__init__(
@@ -127,7 +110,7 @@ class HoverButton(tk.Button):
             fg=fg,
             activebackground=active,
             activeforeground=fg,
-            disabledforeground="#8fa5ad",
+            disabledforeground=COLORS["disabled"],
             bd=1,
             relief="solid",
             highlightthickness=0,
@@ -167,8 +150,8 @@ class Section(tk.Frame):
         tk.Label(
             head,
             text=f"{number:02d}",
-            bg=COLORS["water_dark"],
-            fg=COLORS["white"],
+            bg=COLORS["primary"],
+            fg=COLORS["on_accent"],
             font=("Segoe UI Semibold", 8),
             width=5,
         ).pack(side="left", fill="y")
@@ -195,6 +178,8 @@ class Section(tk.Frame):
 
 class DownloaderApp:
     def __init__(self, root):
+        COLORS.update(LIGHT)
+        self.theme_name = "light"
         self.root = root
         self.root.title(APP_TITLE)
         app_icon = tk.PhotoImage(master=self.root, file=bundled_path("aqualink.png"))
@@ -229,6 +214,8 @@ class DownloaderApp:
 
         self.configure_styles()
         self.build_ui()
+        self.widget_palette = WidgetPalette(self.root)
+        self.set_theme(load_theme(), persist=False)
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.check_binaries()
         self.root.after(60, self.process_ui_queue)
@@ -249,10 +236,10 @@ class DownloaderApp:
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Aqua.TNotebook", background=COLORS["bg"], borderwidth=0, tabmargins=[18, 10, 18, 0])
-        style.configure("Aqua.TNotebook.Tab", background="#cee7ee", foreground=COLORS["muted"],
-                        padding=[24, 12], font=("Segoe UI Semibold", 11), borderwidth=1)
-        style.map("Aqua.TNotebook.Tab", background=[("selected", COLORS["white"]), ("active", "#f1fcff")],
+        style.configure("Aqua.TNotebook", background=COLORS["bg"], borderwidth=0, bordercolor=COLORS["line"], lightcolor=COLORS["line"], darkcolor=COLORS["line"], tabmargins=[18, 10, 18, 0])
+        style.configure("Aqua.TNotebook.Tab", background=COLORS["tab"], foreground=COLORS["muted"],
+                        padding=[24, 12], font=("Segoe UI Semibold", 11), borderwidth=1, bordercolor=COLORS["line"], lightcolor=COLORS["line"], darkcolor=COLORS["line"])
+        style.map("Aqua.TNotebook.Tab", background=[("selected", COLORS["white"]), ("active", COLORS["glass"])],
                   foreground=[("selected", COLORS["water_dark"])], padding=[("selected", [24, 12])])
         style.configure(
             "Aqua.TCombobox",
@@ -276,7 +263,7 @@ class DownloaderApp:
             troughcolor=COLORS["white"],
             background=COLORS["lime"],
             bordercolor=COLORS["line"],
-            lightcolor="#b9ef8f",
+            lightcolor=COLORS["progress_glow"],
             darkcolor=COLORS["lime_dark"],
             thickness=14,
         )
@@ -292,20 +279,74 @@ class DownloaderApp:
             indicatorcolor=[("selected", COLORS["lime"])],
         )
 
+        for orientation in ("Vertical", "Horizontal"):
+            style.configure(f"{orientation}.TScrollbar", background=COLORS["panel_alt"],
+                            troughcolor=COLORS["panel"], bordercolor=COLORS["line"],
+                            arrowcolor=COLORS["water_dark"], lightcolor=COLORS["line"], darkcolor=COLORS["line"])
+            style.map(f"{orientation}.TScrollbar", background=[("active", COLORS["line"])])
+        style.map("Aqua.TCombobox", foreground=[("disabled", COLORS["disabled"]), ("readonly", COLORS["navy"])])
+        self.root.option_add("*TCombobox*Listbox.background", COLORS["white"])
+        self.root.option_add("*TCombobox*Listbox.foreground", COLORS["navy"])
+        self.root.option_add("*TCombobox*Listbox.selectBackground", COLORS["selection"])
+        self.root.option_add("*TCombobox*Listbox.selectForeground", COLORS["navy"])
+        # Existing popup listboxes outlive a theme switch after first opening.
+        if hasattr(self, "quality_box"):
+            def update_popups(widget):
+                if isinstance(widget, ttk.Combobox):
+                    popup = widget.tk.call("ttk::combobox::PopdownWindow", str(widget))
+                    widget.tk.call(str(popup) + ".f.l", "configure", "-background", COLORS["white"],
+                                   "-foreground", COLORS["navy"], "-selectbackground", COLORS["selection"],
+                                   "-selectforeground", COLORS["navy"])
+                for child in widget.winfo_children(): update_popups(child)
+            update_popups(self.root)
+
     def build_header(self):
         header = tk.Canvas(self.root, height=112, bg=COLORS["sky"], highlightthickness=0)
         header.pack(fill="x")
         self.header = header
         header.bind("<Configure>", lambda event: self.draw_header(header, event.width))
-        status = tk.Frame(header, bg="#f1fcff", padx=16, pady=10,
-                          highlightbackground="#ffffff", highlightthickness=1)
+        status = tk.Frame(header, bg=COLORS["glass"], padx=16, pady=10,
+                          highlightbackground=COLORS["line"], highlightthickness=1)
         self.status_window = header.create_window(1090, 22, anchor="ne", window=status)
-        self.status_dot = tk.Label(status, text="●", bg="#f1fcff", fg=COLORS["success"], font=("Segoe UI", 12))
+        self.status_dot = tk.Label(status, text="●", bg=COLORS["glass"], fg=COLORS["success"], font=("Segoe UI", 12))
         self.status_dot.grid(row=0, column=0, rowspan=2, padx=(0, 8))
-        self.status_label = tk.Label(status, text="TUDO PRONTO", bg="#f1fcff", fg=COLORS["navy"], font=("Segoe UI Semibold", 10))
+        self.status_label = tk.Label(status, text="TUDO PRONTO", bg=COLORS["glass"], fg=COLORS["navy"], font=("Segoe UI Semibold", 10))
         self.status_label.grid(row=0, column=1, sticky="w")
-        self.engine_label = tk.Label(status, text=f"AquaLink {APP_VERSION}", bg="#f1fcff", fg=COLORS["muted"], font=("Segoe UI", 8))
+        self.engine_label = tk.Label(status, text=f"AquaLink {APP_VERSION}", bg=COLORS["glass"], fg=COLORS["muted"], font=("Segoe UI", 8))
         self.engine_label.grid(row=1, column=1, sticky="w")
+
+        theme_box = tk.Frame(header, bg=COLORS["glass"], padx=3, pady=3,
+                             highlightbackground=COLORS["line"], highlightthickness=1)
+        self.theme_window = header.create_window(850, 31, anchor="ne", window=theme_box)
+        self.theme_buttons = {}
+        for name, icon, label in (("light", "☼", "Modo claro"), ("dark", "☾", "Modo escuro")):
+            button = tk.Button(theme_box, text=icon, name=name, width=2, bd=0, relief="flat",
+                               font=("Segoe UI Symbol", 19), bg=COLORS["glass"], fg=COLORS["water_dark"],
+                               activebackground=COLORS["panel_alt"], activeforeground=COLORS["navy"],
+                               cursor="hand2", highlightthickness=1, highlightbackground=COLORS["glass"],
+                               highlightcolor=COLORS["water_dark"], takefocus=True,
+                               command=lambda selected=name: self.set_theme(selected))
+            button.pack(side="left", padx=1)
+            button.bind("<Return>", lambda event, selected=name: self.set_theme(selected))
+            self.theme_buttons[name] = button
+
+    def set_theme(self, name, persist=True):
+        if name not in ("light", "dark"):
+            return
+        old = dict(COLORS)
+        new = LIGHT if name == "light" else DARK
+        self.widget_palette.apply(old, new)
+        COLORS.update(new)
+        self.theme_name = name
+        self.configure_styles()
+        self.converter.configure_styles()
+        for selected, button in self.theme_buttons.items():
+            button.configure(bg=COLORS["panel_alt"] if selected == name else COLORS["glass"],
+                             fg=COLORS["sun"] if selected == name and name == "dark" else COLORS["water_dark"],
+                             relief="sunken" if selected == name else "flat")
+        self.draw_header(self.header, max(self.header.winfo_width(), self.root.winfo_width()))
+        if persist and not save_theme(name):
+            self.log("Tema aplicado. Não foi possível salvar a preferência para a próxima abertura.")
 
     def draw_header(self, canvas, width):
         canvas.delete("scenery")
@@ -314,29 +355,30 @@ class DownloaderApp:
             bb = tuple(int(b[i:i+2], 16) for i in (1, 3, 5))
             return "#" + "".join(f"{int(x+(y-x)*t):02x}" for x, y in zip(aa, bb))
         for y in range(112):
-            canvas.create_line(0, y, width, y, fill=color("#effcff", "#73cbe4", y/112), tags="scenery")
+            canvas.create_line(0, y, width, y, fill=color(COLORS["header_top"], COLORS["header_bottom"], y/112), tags="scenery")
         canvas.create_polygon(width*.40,112,width*.64,42,width*.86,126,width,50,width,112,
-                              fill="#8ac969", outline="", smooth=True, tags="scenery")
+                              fill=COLORS["hill"], outline="", smooth=True, tags="scenery")
         canvas.create_polygon(0,112,width*.26,80,width*.48,125,width*.75,62,width,108,width,112,
-                              fill="#3ab5ce", outline="", smooth=True, tags="scenery")
+                              fill=COLORS["wave"], outline="", smooth=True, tags="scenery")
         canvas.create_line(0,108,width*.27,92,width*.56,110,width*.8,87,width,100,
-                           smooth=True, fill="#b0f2f3", width=2, tags="scenery")
+                           smooth=True, fill=COLORS["wave_glow"], width=2, tags="scenery")
         for x,y,r in ((width*.57,29,16),(width*.64,55,9),(width*.74,13,23),(width*.52,78,5)):
-            canvas.create_oval(x-r,y-r,x+r,y+r,outline="#ffffff",width=1,tags="scenery")
-            canvas.create_arc(x-r+3,y-r+3,x+r-3,y+r-3,start=55,extent=90,style="arc",outline="#f3ffff",width=2,tags="scenery")
+            canvas.create_oval(x-r,y-r,x+r,y+r,outline=COLORS["bubble"],width=1,tags="scenery")
+            canvas.create_arc(x-r+3,y-r+3,x+r-3,y+r-3,start=55,extent=90,style="arc",outline=COLORS["bubble_glow"],width=2,tags="scenery")
         canvas.create_image(62, 54, image=self.header_icon, tags="scenery")
         canvas.create_text(118,39,text="AQUA / LINK",anchor="w",fill=COLORS["navy"],font=("Segoe UI Semibold",27),tags="scenery")
         canvas.create_text(120,72,text="Sua mídia, do seu jeito.",anchor="w",fill=COLORS["water_dark"],font=("Segoe UI",11),tags="scenery")
         canvas.tag_lower("scenery")
         canvas.coords(self.status_window, width-24, 22)
+        canvas.coords(self.theme_window, width-325, 30)
 
     def build_ui(self):
         self.build_header()
-        footer = tk.Frame(self.root, bg=COLORS["navy"], height=27)
+        footer = tk.Frame(self.root, bg=COLORS["footer"], height=27)
         footer.pack(side="bottom", fill="x")
         footer.pack_propagate(False)
-        tk.Label(footer, text="  ●  Processamento no seu computador", bg=COLORS["navy"], fg="#c2edf1", font=("Segoe UI", 8)).pack(side="left", fill="y")
-        tk.Label(footer, text=f"AQUA / LINK   {APP_VERSION}   ", bg=COLORS["navy"], fg="#c2edf1", font=("Segoe UI", 8)).pack(side="right", fill="y")
+        tk.Label(footer, text="  ●  Processamento no seu computador", bg=COLORS["footer"], fg=COLORS["footer_text"], font=("Segoe UI", 8)).pack(side="left", fill="y")
+        tk.Label(footer, text=f"AQUA / LINK   {APP_VERSION}   ", bg=COLORS["footer"], fg=COLORS["footer_text"], font=("Segoe UI", 8)).pack(side="right", fill="y")
         self.notebook = ttk.Notebook(self.root, style="Aqua.TNotebook")
         self.notebook.pack(fill="both", expand=True)
         self.download_page = tk.Frame(self.notebook, bg=COLORS["bg"])
@@ -381,7 +423,7 @@ class DownloaderApp:
         self.url_text = tk.Text(
             text_wrap, height=8, wrap="word", undo=True, bd=0, highlightthickness=0,
             bg=COLORS["white"], fg=COLORS["navy"], insertbackground=COLORS["water_dark"],
-            selectbackground="#c4f1f7", font=("Consolas", 10), padx=10, pady=10,
+            selectbackground=COLORS["selection"], font=("Consolas", 10), padx=10, pady=10,
         )
         url_scroll = ttk.Scrollbar(text_wrap, command=self.url_text.yview)
         url_scroll.pack(side="right", fill="y")
@@ -465,7 +507,7 @@ class DownloaderApp:
         console = Section(right, 5, "Atividade")
         console.pack(fill="both", expand=True, pady=(14, 0))
         self.log_box = tk.Text(
-            console.body, height=3, wrap="word", state="disabled", bg=COLORS["console"], fg="#b9f4ea",
+            console.body, height=3, wrap="word", state="disabled", bg=COLORS["console"], fg=COLORS["console_text"],
             insertbackground=COLORS["white"], selectbackground=COLORS["water_dark"], bd=0,
             highlightthickness=0, font=("Segoe UI", 9), padx=9, pady=8,
         )

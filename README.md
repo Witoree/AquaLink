@@ -1,6 +1,6 @@
 <img src="aqualink.png" width="96" alt="Ícone do AquaLink">
 
-# AquaLink 4.0.0
+# AquaLink 4.0.1
 
 Código preservado a partir do pacote de fontes desta versão.
 
