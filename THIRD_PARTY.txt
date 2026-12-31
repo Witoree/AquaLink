@@ -1,0 +1,40 @@
+AquaLink 5.0 — componentes e avisos
+
+As licenças e avisos originais estão na pasta licenses. Os componentes abaixo
+são executados localmente. Seus projetos e autores mantêm seus direitos.
+
+Python 3.12.13: licença PSF e avisos adicionais do runtime.
+https://www.python.org/ — licenses/Python-LICENSE.txt
+
+Tcl/Tk 8.6: licenças permissivas Tcl/Tk.
+https://www.tcl-lang.org/ — licenses/Tcl-license.terms.txt e Tk-license.terms.txt
+
+yt-dlp nightly 2026.10.23.233055: licença Unlicense do projeto e licenças de
+dependências do executável. Documentos obtidos do repositório oficial.
+https://github.com/yt-dlp/yt-dlp
+https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/tag/2026.10.23.233055
+licenses/yt-dlp-LICENSE.txt e yt-dlp-THIRD_PARTY_LICENSES.txt
+
+Node.js 24.19.0: licença MIT e avisos dos componentes incorporados.
+https://nodejs.org/ — licenses/Node-LICENSE.txt (tag oficial v24.19.0)
+
+FFmpeg / FFprobe: build local já utilizado pelo AquaLink, identificado como
+2026-06-15-git-44d082edc8-full_build-www.gyan.dev, GPL versão 3 ou posterior.
+As opções de compilação e o aviso emitido pelo binário estão em
+licenses/FFmpeg-build-and-license.txt; texto GPL em licenses/GPL-3.0.txt.
+Projeto e código-fonte: https://ffmpeg.org/ e https://github.com/FFmpeg/FFmpeg
+Commit do código FFmpeg: https://github.com/FFmpeg/FFmpeg/commit/44d082edc8
+Origem identificada pelo binário: https://www.gyan.dev/ffmpeg/builds/
+Essa build inclui outras bibliotecas, relacionadas nas opções de compilação.
+Antes de redistribuir os binários a terceiros, obtenha da origem da build o
+código-fonte correspondente completo e os avisos de suas dependências.
+
+PyInstaller 6.22.0: bootloader e runtime sob os termos de sua licença com a
+exceção de distribuição. licenses/PyInstaller-COPYING.txt
+https://pyinstaller.org/
+
+Lançador com cache criado para AquaLink 5.0: código-fonte AquaLinkLauncher.cs
+no pacote de fontes. Licença MIT em licenses/AquaLink-launcher-MIT.txt.
+
+O lançador usa .NET Framework fornecido pelo Windows; não inclui um runtime
+.NET separado. Não há atualizações automáticas de componentes na abertura.

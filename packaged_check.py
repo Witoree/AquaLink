@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import threading
+import time
 import tkinter as tk
 
 
@@ -23,6 +24,11 @@ def run(app_module, folder):
         root.attributes('-alpha', 0.0)
         root.deiconify()
         root.update_idletasks()
+        deadline = time.monotonic() + 120
+        while getattr(ui, 'startup_pending', False) and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.02)
+        assert not getattr(ui, 'startup_pending', False), 'Startup diagnostics timed out'
         assert ui.js_runtime, 'JavaScript missing'
         assert Path(app_module.bundled_path('aqualink.ico')).is_file(), 'Icon missing'
         assert ui.session_choice.get() == 'Sem sessão', 'Unexpected authentication default'
@@ -51,20 +57,24 @@ def run(app_module, folder):
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(folder)))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         ui.is_running = True
-        for fmt in ('mp4', 'm4a', 'mp3', 'wav'):
-            destination = folder / fmt
+        cases = [('mp4', app_module.VIDEO_MODE, 'mp4'),
+                 ('video-only', app_module.VIDEO_ONLY_MODE, 'mp4'),
+                 ('m4a', app_module.AUDIO_MODE, 'm4a'),
+                 ('mp3', app_module.AUDIO_MODE, 'mp3'),
+                 ('wav', app_module.AUDIO_MODE, 'wav')]
+        for label, mode, fmt in cases:
+            destination = folder / label
             destination.mkdir(exist_ok=True)
             ui.download_one(f'http://127.0.0.1:{server.server_port}/sample.mp4', str(destination),
-                            app_module.VIDEO_MODE if fmt == 'mp4' else app_module.AUDIO_MODE,
-                            'best', fmt, True, True, False)
+                            mode, 'best', fmt, True, True, False)
             files = list(destination.glob('*.' + fmt))
             assert len(files) == 1 and files[0].stat().st_size > 0
             result = subprocess.run([ui.ffprobe_path, '-v', 'error', '-show_streams', '-of', 'json', str(files[0])],
                                     capture_output=True, text=True, check=True, creationflags=flags)
             streams = json.loads(result.stdout)['streams']
-            assert any(s['codec_type'] == 'audio' for s in streams)
-            assert any(s['codec_type'] == 'video' for s in streams) == (fmt == 'mp4')
-            report['checks'].append(f'Download and validate {fmt}')
+            assert any(s['codec_type'] == 'audio' for s in streams) == (mode != app_module.VIDEO_ONLY_MODE)
+            assert any(s['codec_type'] == 'video' for s in streams) == (mode != app_module.AUDIO_MODE)
+            report['checks'].append(f'Download and validate {label}')
         report['success'] = True
     except Exception as exc:
         report['error'] = str(exc)

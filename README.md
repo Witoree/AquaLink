@@ -1,15 +1,11 @@
 <img src="aqualink.png" width="96" alt="Ícone do AquaLink">
 
-# AquaLink 4.1.0
+# AquaLink 5.0.0
 
 Código preservado a partir do pacote de fontes desta versão.
 
-[Manual original](README.txt)
+[Manual original](README.txt) · [Compilação](BUILD.txt) · [Componentes](THIRD_PARTY.txt)
 
 Use somente com mídia que você tem autorização para baixar ou converter. Os executáveis externos não acompanham o código.
 
 [Ver todas as versões](https://github.com/Witoree/AquaLink#versões)
-
-## Gerar o executável com o ícone do aplicativo
-
-Na pasta do projeto, coloque yt-dlp.exe, ffmpeg.exe, ffprobe.exe e node.exe em uma subpasta chamada `bin`. Use Python para Windows com Tcl/Tk e PyInstaller. No terminal dessa pasta, execute `python -m PyInstaller AQUA_LINK_MP4.spec`. O executável inclui os dois formatos do ícone.

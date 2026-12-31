@@ -1,4 +1,4 @@
-"""Aero day/night palettes and in-place Tk recoloring."""
+"""Aqua day/night palettes and in-place Tk recoloring."""
 import json
 import os
 from pathlib import Path
@@ -6,29 +6,29 @@ import tempfile
 import tkinter as tk
 
 LIGHT = {
-    'sky':'#8fddff', 'sky_light':'#e8faff', 'water':'#099bc0', 'water_dark':'#07688c',
-    'lime':'#81c94a', 'lime_dark':'#3f9d56', 'sun':'#fff38a', 'bg':'#e7f5f8',
-    'panel':'#fbfeff', 'panel_alt':'#e3f4f7', 'white':'#ffffff', 'line':'#b4d7df',
-    'navy':'#133d53', 'muted':'#4c7181', 'success':'#2e9f68', 'danger':'#d65268',
-    'console':'#123847', 'on_accent':'#ffffff', 'primary':'#099bc0',
-    'primary_hover':'#07688c', 'footer':'#133d53', 'footer_text':'#c2edf1',
-    'disabled':'#8fa5ad', 'danger_hover':'#ffe7ec', 'tab':'#cee7ee',
-    'glass':'#f1fcff', 'progress_glow':'#b9ef8f', 'selection':'#c4f1f7',
-    'tree_selection':'#bdeaf5', 'console_text':'#b9f4ea',
+    'sky':'#bcecf1', 'sky_light':'#e8f7f8', 'water':'#008ca0', 'water_dark':'#006f83',
+    'lime':'#20b69f', 'lime_dark':'#168575', 'sun':'#ffd68a', 'bg':'#edf5f7',
+    'panel':'#fbfeff', 'panel_alt':'#e6f1f4', 'white':'#ffffff', 'line':'#cddfe5',
+    'navy':'#173345', 'muted':'#526e7d', 'success':'#238b71', 'danger':'#c3415b',
+    'console':'#f0f7f9', 'on_accent':'#ffffff', 'primary':'#008ca0',
+    'primary_hover':'#006f83', 'footer':'#e0edf1', 'footer_text':'#506e7c',
+    'disabled':'#8fa5ad', 'danger_hover':'#ffe7ec', 'tab':'#e2edf1',
+    'glass':'#f4fafb', 'progress_glow':'#73dccb', 'selection':'#c4f1f7',
+    'tree_selection':'#bdeaf5', 'console_text':'#3d6171',
     'header_top':'#effcff','header_bottom':'#73cbe4','hill':'#8ac969',
     'wave':'#3ab5ce','wave_glow':'#b0f2f3','bubble':'#ffffff','bubble_glow':'#f3ffff',
     'orb_outer':'#49adc8','orb':'#0697bd','orb_edge':'#80d9e9','orb_shine':'#8cdef0','orb_glow':'#9aefb2',
 }
 DARK = {
-    'sky':'#1b4962', 'sky_light':'#20495e', 'water':'#39bfd4', 'water_dark':'#7bdbea',
-    'lime':'#80d5a4', 'lime_dark':'#438d76', 'sun':'#f5d68c', 'bg':'#102b3d',
-    'panel':'#173a4e', 'panel_alt':'#244e63', 'white':'#1b4055', 'line':'#3d697d',
-    'navy':'#e6f6fc', 'muted':'#afd0dd', 'success':'#87dcb2', 'danger':'#ff9bac',
-    'console':'#0d2839', 'on_accent':'#f7fdff', 'primary':'#096d8b',
-    'primary_hover':'#1186a3', 'footer':'#0c2232', 'footer_text':'#a3cbd9',
-    'disabled':'#799aab', 'danger_hover':'#513c53', 'tab':'#193b51',
-    'glass':'#20485f', 'progress_glow':'#ade8c8', 'selection':'#306b83',
-    'tree_selection':'#316f87', 'console_text':'#b4eadd',
+    'sky':'#173d50', 'sky_light':'#1b3c4e', 'water':'#3cc9d5', 'water_dark':'#75dbe3',
+    'lime':'#5bd4bc', 'lime_dark':'#369f89', 'sun':'#f5d68c', 'bg':'#0d202d',
+    'panel':'#142e3e', 'panel_alt':'#1d3d50', 'white':'#193647', 'line':'#2a4d60',
+    'navy':'#edf7fc', 'muted':'#a4becd', 'success':'#72d7b7', 'danger':'#ff9bac',
+    'console':'#102736', 'on_accent':'#f7fdff', 'primary':'#087f96',
+    'primary_hover':'#0a97ad', 'footer':'#102532', 'footer_text':'#9db8c8',
+    'disabled':'#799aab', 'danger_hover':'#513c53', 'tab':'#142c3c',
+    'glass':'#183445', 'progress_glow':'#ade8c8', 'selection':'#306b83',
+    'tree_selection':'#316f87', 'console_text':'#a6c9d6',
     'header_top':'#113147','header_bottom':'#28607a','hill':'#397b70',
     'wave':'#1c5c76','wave_glow':'#56a1b3','bubble':'#669eaf','bubble_glow':'#9fcbd6',
     'orb_outer':'#32809b','orb':'#126783','orb_edge':'#71baca','orb_shine':'#52a7c0','orb_glow':'#90e3c3',

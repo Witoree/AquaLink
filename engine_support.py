@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -18,6 +19,95 @@ NIGHTLY_API_URL = "https://api.github.com/repos/yt-dlp/yt-dlp-nightly-builds/rel
 NIGHTLY_RELEASE_ROOT = "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases"
 _VERSION_PATTERN = re.compile(r"(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d+))?")
 _MAX_ENGINE_BYTES = 512 * 1024 * 1024
+_VERSION_CACHE = None
+_VERSION_CACHE_LOCK = threading.RLock()
+_MAX_CACHED_VERSIONS = 48
+
+
+def _version_cache_path():
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return Path(base) / "AquaLink" / "cache" / "binary-versions.json"
+
+
+def _file_fingerprint(executable):
+    """A changed or moved executable must be checked again before reuse."""
+    try:
+        path = Path(executable).resolve()
+        if not path.is_file():
+            return None
+        stat = path.stat()
+        return os.path.normcase(str(path)), stat.st_mtime_ns, stat.st_size
+    except (OSError, RuntimeError):
+        return None
+
+
+def _load_version_cache():
+    global _VERSION_CACHE
+    if _VERSION_CACHE is None:
+        _VERSION_CACHE = {}
+        try:
+            path = _version_cache_path()
+            if path.stat().st_size > 64 * 1024:
+                return _VERSION_CACHE
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                for key, record in list(data.items())[-_MAX_CACHED_VERSIONS:]:
+                    if (isinstance(key, str) and isinstance(record, list) and len(record) == 3
+                            and isinstance(record[0], int) and isinstance(record[1], int)
+                            and isinstance(record[2], str) and len(record[2]) <= 256):
+                        _VERSION_CACHE[key] = record
+        except (OSError, ValueError, TypeError):
+            pass
+    return _VERSION_CACHE
+
+
+def _save_version_cache():
+    """The optional cache never prevents startup or engine installation."""
+    temporary = None
+    try:
+        path = _version_cache_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary = tempfile.mkstemp(prefix=".versions-", suffix=".json", dir=str(path.parent))
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            json.dump(_VERSION_CACHE, stream, ensure_ascii=False)
+        os.replace(temporary, path)
+    except OSError:
+        pass
+    finally:
+        if temporary:
+            try:
+                Path(temporary).unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _cached_command_version(executable, validate, *, force_refresh=False):
+    """Cache successful probes only; a bad/missing binary is always retried."""
+    fingerprint = _file_fingerprint(executable)
+    if fingerprint is None:
+        return None
+    identity, modified, size = fingerprint
+    with _VERSION_CACHE_LOCK:
+        cache = _load_version_cache()
+        record = cache.get(identity)
+        if (not force_refresh and record and record[:2] == [modified, size]
+                and validate(record[2])):
+            return record[2]
+        version = _command_version(executable)
+        # A concurrent updater can replace the file while its version is read.
+        # Do not associate that answer with the replacement's fingerprint.
+        unchanged = _file_fingerprint(executable) == fingerprint
+        if version and validate(version) and unchanged:
+            cache.pop(identity, None)
+            cache[identity] = [modified, size, version]
+            while len(cache) > _MAX_CACHED_VERSIONS:
+                cache.pop(next(iter(cache)))
+            _save_version_cache()
+            return version
+        if identity in cache:
+            cache.pop(identity)
+            _save_version_cache()
+        return version if unchanged and version and validate(version) else None
 
 
 def _command_version(executable):
@@ -49,16 +139,9 @@ def _version_key(version):
     return year, month, day, int(match.group(4) or 0)
 
 
-def engine_version(executable):
-    """Return a validated dated engine version, or None for an unusable file."""
-    try:
-        exists = Path(executable).is_file()
-    except OSError:
-        return None
-    if not exists:
-        return None
-    version = _command_version(executable)
-    return version if _version_key(version) else None
+def engine_version(executable, *, force_refresh=False):
+    """Return a valid dated version; unchanged binaries need no child process."""
+    return _cached_command_version(executable, _version_key, force_refresh=force_refresh)
 
 
 def detect_js_runtime(bundled_dir=None):
@@ -102,11 +185,12 @@ def detect_js_runtime(bundled_dir=None):
         except (OSError, RuntimeError):
             continue
         visited.add(identity)
-        version = _command_version(candidate) or ""
         pattern = r"^deno (\d+)\.(\d+)\.(\d+)(?:\s|$)" if runtime == "deno" else r"^v(\d+)\.(\d+)\.(\d+)$"
-        match = re.match(pattern, version)
         minimum = (2, 3, 0) if runtime == "deno" else (22, 0, 0)
-        if match and tuple(map(int, match.groups())) >= minimum:
+        def supported(version):
+            match = re.match(pattern, version)
+            return bool(match and tuple(map(int, match.groups())) >= minimum)
+        if _cached_command_version(candidate, supported):
             return f"{runtime}:{candidate}"
     return None
 
@@ -145,7 +229,7 @@ def ensure_managed_engine(bundled, target):
     try:
         stage = _new_stage(target)
         shutil.copy2(bundled, stage)
-        if engine_version(stage) != bundled_version:
+        if engine_version(stage, force_refresh=True) != bundled_version:
             raise RuntimeError("A cópia do motor não passou na verificação.")
         # Another app instance may have updated it while the copy was staged.
         current_version = engine_version(target)
@@ -259,7 +343,7 @@ def download_official_engine(target, user_agent):
         actual = _download_asset(urls["yt-dlp.exe"], stage, user_agent)
         if actual != checksum:
             raise RuntimeError("O SHA256 do motor baixado não corresponde ao arquivo oficial.")
-        version = engine_version(stage)
+        version = engine_version(stage, force_refresh=True)
         if version != tag:
             raise RuntimeError("O motor baixado não executou corretamente ou informou uma versão inesperada.")
         current_version = engine_version(target)

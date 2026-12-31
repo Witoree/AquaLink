@@ -1,0 +1,97 @@
+AquaLink 5.0 — reconstruir no Windows
+
+Este pacote contém os fontes de produção, os ícones e os avisos de licenças.
+Não contém executáveis de terceiros, ambientes Python, caches ou ferramentas
+baixadas. Os scripts funcionam a partir da pasta onde este arquivo está,
+sem depender do usuário ou dos caminhos da máquina de desenvolvimento.
+
+PRÉ-REQUISITOS
+
+1. Windows de 64 bits e Python 3.12 ou superior, de 64 bits, com Tcl/Tk.
+   A opção tcl/tk and IDLE do instalador oficial deve estar instalada.
+   Python 3.12 é a versão usada no AquaLink 5.0 original.
+   Verifique: py -3.12 -m tkinter
+
+2. Instale o PyInstaller no Python que fará a compilação:
+   py -3.12 -m pip install PyInstaller==6.22.0
+   Esta é a versão usada no build original. Os scripts não executam downloads.
+
+3. Forneça os quatro executáveis de 64 bits em uma pasta chamada bin:
+   bin\yt-dlp.exe
+   bin\ffmpeg.exe
+   bin\ffprobe.exe
+   bin\node.exe
+   Node deve ser versão 22 ou superior, ou substitua a estratégia de runtime
+   em engine_support.py e no spec se preferir Deno compatível.
+
+   Fontes oficiais e detalhes das versões usadas estão em THIRD_PARTY.txt.
+   Para reproduzir as ferramentas originais: yt-dlp 2026.10.23.233055,
+   Node 24.19.0 e FFmpeg/FFprobe conforme licenses/FFmpeg-build-and-license.txt.
+   Confira os hashes oficiais dos arquivos que você obtiver.
+   Os avisos de licenças deste pacote correspondem às versões documentadas;
+   ao trocar as ferramentas, atualize seus avisos e licenças correspondentes.
+
+4. O EXE com cache usa csc.exe do .NET Framework 4.x presente no Windows.
+   Caminho padrão: %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+   Para gerar só a versão portátil, use --portable-only; ela não exige C#.
+
+COMPILAR
+
+Abra o terminal nesta pasta e execute:
+   build_portable.bat --check-only
+   build_portable.bat
+
+Se as ferramentas estiverem em outra pasta:
+   build_portable.bat --tools-dir "D:\Ferramentas\AquaLink"
+
+Somente pasta e ZIP portáteis:
+   build_portable.bat --portable-only
+
+Para usar outro Python instalado, defina AQUALINK_PYTHON com o caminho do
+python.exe antes de executar o BAT, ou execute diretamente:
+   "D:\Python\python.exe" build_portable.py --tools-dir "D:\Ferramentas"
+
+Mais opções:
+   build_portable.bat --help
+   --output-root "D:\Entregas"   destino dos resultados
+   --work-root "D:\Builds"       destino dos intermediários
+   --stem AquaLink-5.0            nome-base do pacote
+   --csc "D:\DotNet\csc.exe"      compilador do .NET Framework alternativo
+
+Cada execução cria uma nova subpasta identificada por data e código único
+em release e build. Nenhum processo é encerrado e nenhum build anterior é
+apagado. Uma compilação que falhar deixa os arquivos para diagnóstico.
+
+RESULTADOS
+
+release\<identificador>\AquaLink-5.0\AquaLink.exe
+   Aplicativo portátil; mantenha a pasta completa, incluindo _internal.
+release\<identificador>\AquaLink-5.0-portable.zip
+   A mesma pasta pronta para extrair em outro local.
+release\<identificador>\AquaLink-5.0.exe
+   Lançador opcional com o pacote incorporado. Na primeira abertura, confere
+   os hashes e prepara os arquivos em %LOCALAPPDATA%\AquaLink\app. As próximas
+   aberturas reutilizam esses arquivos, evitando extrair tudo a cada vez.
+
+O script usa PyInstaller em modo diretório, com os hooks Tcl/Tk padrão da
+instalação Python selecionada. Não usa o modo onefile do PyInstaller. O BAT
+build_single_exe_Y2K.bat existe apenas por compatibilidade e chama o novo
+workflow, que gera o lançador com cache e a opção portátil.
+
+CONFERIR O RESULTADO
+
+Abra o aplicativo, confirme a versão 5.0.0 no rodapé e teste a troca de tema,
+somente áudio, somente vídeo e conversor com mídia local de teste. Confirme
+que a segunda abertura reutiliza os arquivos preparados. Para verificar a
+integridade dos componentes e conversão, packaged_check.py é o diagnóstico
+incluído no aplicativo; não é necessário para executar a interface.
+
+Para editar o número de uma versão futura, ajuste APP_VERSION no aplicativo,
+version_info.txt, VERSION em build_portable.py e os atributos de versão e
+textos em AquaLinkLauncher.cs. Os caminhos de build continuam relativos.
+
+LICENÇAS
+
+Consulte THIRD_PARTY.txt e licenses. Recompilar não altera as obrigações de
+redistribuição das ferramentas selecionadas. Este pacote de fontes não
+inclui o código-fonte de todas as dependências dos binários de terceiros.
