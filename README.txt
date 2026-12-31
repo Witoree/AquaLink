@@ -1,30 +1,33 @@
-# Video URL → MP4
+AQUA/LINK 3.0
+==============
 
-App em Python com interface para baixar vídeos permitidos/autorizados em MP4 usando yt-dlp + FFmpeg.
+Aplicativo local para salvar mídia pública/autorizada em MP4 com yt-dlp + FFmpeg.
 
-## Como gerar um EXE único
+Compatibilidade principal
+-------------------------
+- YouTube
+- TikTok
+- Instagram
+- X / Twitter
+- Outros sites reconhecidos pelo yt-dlp
 
-1. Coloque estes arquivos na mesma pasta:
-   - video_url_to_mp4_app.py
-   - build_single_exe.bat
-   - yt-dlp.exe
-   - ffmpeg.exe
-   - ffprobe.exe
-   - ffplay.exe
+Limites deliberados
+-------------------
+- Não usa login, cookies ou credenciais.
+- Não contorna DRM, conteúdo privado, paywall ou restrições de conta.
+- Playlists ficam desativadas para evitar downloads acidentais em massa.
+- Use apenas em conteúdo seu, licenciado ou que você tem autorização para baixar.
+- Os sites mudam com frequência; use o botão ATUALIZAR MOTOR quando algum link público parar de funcionar.
 
-2. Dê dois cliques em:
-   - build_single_exe.bat
+O botão ATUALIZAR MOTOR baixa somente o executável oficial do yt-dlp no GitHub e confere o SHA-256 oficial antes de instalar a atualização no perfil local do Windows.
 
-3. O executável final aparece em:
-   - dist\Video_URL_to_MP4.exe
+Build
+-----
+O executável é gerado com PyInstaller em modo one-file/windowed e inclui:
+- yt-dlp.exe
+- ffmpeg.exe
+- ffprobe.exe
+- ffplay.exe
 
-## Rodar sem gerar EXE
-
-```bat
-python video_url_to_mp4_app.py
-```
-
-## Observação
-
-Use apenas com conteúdo que você tem direito/permissão de baixar.
-O app não inclui bypass de DRM, login, cookies ou restrições de conta.
+Fonte: video_url_to_mp4_app.py
+Executável: dist\AQUA_LINK_MP4.exe

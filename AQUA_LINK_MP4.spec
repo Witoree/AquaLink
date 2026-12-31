@@ -17,7 +17,7 @@ a = Analysis(
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],
-    name="Video_URL_to_MP4", icon=str(root / "aqualink.ico"),
+    name="AQUA_LINK_MP4", icon=str(root / "aqualink.ico"),
     debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
     console=False, disable_windowed_traceback=False,
     runtime_tmpdir=None, target_arch=None, codesign_identity=None, entitlements_file=None,
