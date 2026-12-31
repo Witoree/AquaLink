@@ -1,7 +1,9 @@
-AQUALINK 6.1.0
+AQUALINK 7.0.0
 Baixar e converter, no seu computador.
 
 NOVIDADES
+- Busca no Chrome ou no Edge por mídia pública carregada em players incorporados
+  quando o motor não reconhece o endereço da página.
 - Nova aba Comprimir vídeos, com fila em lote e limite de tamanho por vídeo.
 - Conversor com MP4, MKV, MOV, WebM, AVI e GIF.
 - Áudio em M4A, MP3, WAV, FLAC, AAC, OGG, Opus, AIFF e WMA.
@@ -17,17 +19,21 @@ NOVIDADES
 - Motor oficial yt-dlp 2026.10.23.233055, verificado por SHA-256.
 
 COMO ABRIR
-EXE: abra AquaLink-6.1.0.exe. Na primeira vez, ele prepara os arquivos em
+EXE: abra AquaLink-7.0.0.exe. Na primeira vez, ele prepara os arquivos em
 %LOCALAPPDATA%\AquaLink\app. Uma pequena janela mostra o andamento.
 Nas próximas aberturas, os arquivos prontos são reutilizados.
 Não exige instalar Python e não exige acesso de administrador.
 
 ZIP PORTÁTIL: extraia o ZIP inteiro e abra AquaLink.exe dentro da pasta
-AquaLink-6.1.0. Mantenha a pasta _internal junto ao executável.
+AquaLink-7.0.0. Mantenha a pasta _internal junto ao executável.
 A versão ZIP já está descompactada após extração e abre diretamente.
 
 BAIXAR
 Cole um link por linha, escolha o modo e qualidade, indique a pasta e baixe.
+Para páginas com player incorporado, a busca complementar usa um perfil
+temporário do Chrome ou Edge com a opção Sem sessão selecionada.
+No ZStream, dê play na janela do navegador que o AquaLink abrir. Se o site
+pedir verificação, conclua-a nessa janela. A busca aguarda até 90 segundos.
 Vídeo + áudio: MP4. Somente vídeo: MP4 sem faixa de áudio, mesmo quando
 a fonte original vem com áudio. Somente áudio: M4A, MP3 ou WAV.
 Metadados e capa continuam disponíveis; capa fica desativada no modo

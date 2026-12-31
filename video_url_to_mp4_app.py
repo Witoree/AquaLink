@@ -2,6 +2,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ from gif_panel import GifPanel
 from aqua_theme import LIGHT, DARK, WidgetPalette, load_theme, save_theme
 from download_errors import friendly_error as describe_download_error
 from engine_support import detect_js_runtime, ensure_managed_engine, download_official_engine
+from browser_media import browser_candidates, find_chromium
 from browser_session import SESSION_OPTIONS, session_arguments
 from window_chrome import apply_window_chrome
 from startup_support import start_startup_worker
@@ -25,7 +27,7 @@ APP_STARTED_AT = time.perf_counter()
 
 
 APP_NAME = "AquaLink"
-APP_VERSION = "6.1.0"
+APP_VERSION = "7.0.0"
 APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar, converter e comprimir"
 
 VIDEO_MODE = "Vídeo + áudio (MP4)"
@@ -47,6 +49,7 @@ PLATFORMS = (
     ("TikTok", ("tiktok.com",)),
     ("Instagram", ("instagram.com",)),
     ("X / Twitter", ("x.com", "twitter.com")),
+    ("ZStream", ("zstream.page.gd",)),
 )
 
 
@@ -93,6 +96,29 @@ def valid_public_url(url):
         return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
     except ValueError:
         return False
+
+
+class DownloadFailure(RuntimeError):
+    def __init__(self, detail, *, transfer_started, unsupported_page):
+        super().__init__(detail)
+        self.transfer_started = transfer_started
+        self.unsupported_page = unsupported_page
+
+
+def stop_browser_probe(process):
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=subprocess.CREATE_NO_WINDOW, timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    if process.poll() is None:
+        process.terminate()
 
 
 class HoverButton(tk.Button):
@@ -482,7 +508,7 @@ class DownloaderApp:
         source.pack(fill="both", expand=True)
         tk.Label(
             source.body,
-            text="YouTube  ·  TikTok  ·  Instagram  ·  X/Twitter",
+            text="YouTube  ·  TikTok  ·  Instagram  ·  X/Twitter  ·  players na web",
             bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9),
         ).pack(anchor="w", pady=(0, 7))
 
@@ -1035,6 +1061,75 @@ class DownloaderApp:
         self, url, out_dir, media_mode, format_selector, audio_format,
         compatible_mp4, embed_metadata, embed_thumbnail, auth_args,
     ):
+        settings = (out_dir, media_mode, format_selector, audio_format,
+                    compatible_mp4, embed_metadata, embed_thumbnail)
+        try:
+            return self._run_download(url, *settings, auth_args)
+        except DownloadFailure as failure:
+            if auth_args or not failure.unsupported_page or self.download_cancel.is_set():
+                raise
+
+        sources = self._find_browser_sources(url)
+        last_failure = None
+        for source, headers in sources:
+            if self.download_cancel.is_set():
+                return []
+            try:
+                return self._run_download(source, *settings, headers)
+            except DownloadFailure as failure:
+                last_failure = failure
+                if failure.transfer_started or re.search(r"\bdrm\b", str(failure), re.IGNORECASE):
+                    break
+        if self.download_cancel.is_set():
+            return []
+        if last_failure:
+            reason = self.friendly_error(str(last_failure))
+            reason = re.sub(r"https?://\S+", "[endereço da mídia]", reason)
+            raise RuntimeError(f"O player forneceu mídia, mas o download falhou. {reason}") from last_failure
+        raise RuntimeError("Nenhuma mídia foi encontrada no player da página. Verifique se o vídeo está disponível.")
+
+    def _find_browser_sources(self, url):
+        browser = find_chromium()
+        if not browser:
+            raise RuntimeError("Instale o Chrome ou o Edge para localizar mídias em players na web.")
+        node = shutil.which(bundled_path(binary_name("node")))
+        if not node:
+            raise RuntimeError("Node.js não foi encontrado para abrir o player da página.")
+        interactive = platform_for(url) == "ZStream"
+        self.post_ui("log", "Procurando a mídia no navegador…")
+        if interactive:
+            self.post_ui("log", "Dê play na janela do navegador. Se o site pedir verificação, conclua-a por lá.")
+        with tempfile.TemporaryDirectory(prefix="aqualink-browser-", ignore_cleanup_errors=True) as profile:
+            if self.download_cancel.is_set():
+                return []
+            command = [node, bundled_path("browser_media_probe.cjs"), browser, profile, url]
+            if interactive:
+                command.append("--interactive")
+            process = subprocess.Popen(
+                command,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, encoding="utf-8", errors="replace",
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            self.current_process = process
+            if self.download_cancel.is_set():
+                stop_browser_probe(process)
+            try:
+                payload, _ = process.communicate(timeout=100 if interactive else 35)
+            except subprocess.TimeoutExpired:
+                stop_browser_probe(process)
+                process.communicate()
+                raise RuntimeError("O navegador excedeu o tempo de espera ao abrir o player.") from None
+            if self.download_cancel.is_set():
+                return []
+            if process.returncode:
+                raise RuntimeError("Não foi possível abrir o player no navegador.")
+            return browser_candidates(payload)
+
+    def _run_download(
+        self, url, out_dir, media_mode, format_selector, audio_format,
+        compatible_mp4, embed_metadata, embed_thumbnail, request_args,
+    ):
         audio_only = media_mode == AUDIO_MODE
         video_only = media_mode == VIDEO_ONLY_MODE
         output_paths = []
@@ -1058,7 +1153,7 @@ class DownloaderApp:
             cmd.extend(["--no-js-runtimes", "--js-runtimes", self.js_runtime])
         if video_only:
             cmd.extend(["--print", "after_move:__AQUALINK_FILE__%(filepath)j", "--no-simulate", "--no-quiet"])
-        cmd.extend(auth_args)
+        cmd.extend(request_args)
         if audio_only:
             cmd.extend(["--extract-audio", "--audio-format", audio_format])
             if audio_format in {"mp3", "m4a"}:
@@ -1087,6 +1182,7 @@ class DownloaderApp:
         if self.download_cancel.is_set():
             self.current_process.terminate()
         error_lines = []
+        transfer_started = False
         for raw_line in self.current_process.stdout:
             line = raw_line.strip()
             if not line:
@@ -1096,9 +1192,11 @@ class DownloaderApp:
                 continue
             match = re.search(r"\[download\]\s+([\d.]+)%", line)
             if match:
+                transfer_started = True
                 self.post_ui("item_progress", float(match.group(1)))
                 continue
             if "Destination:" in line:
+                transfer_started = True
                 self.post_ui("log", "Baixando a melhor faixa de áudio..." if audio_only else "Baixando mídia...")
             elif line.startswith("[ExtractAudio]"):
                 self.post_ui("log", "Preparando o arquivo de áudio...")
@@ -1107,6 +1205,7 @@ class DownloaderApp:
             elif line.startswith("[Metadata]") or line.startswith("[EmbedThumbnail]"):
                 self.post_ui("log", "Incluindo metadados...")
             elif "has already been downloaded" in line:
+                transfer_started = True
                 self.post_ui("log", "Arquivo já existe; nada foi sobrescrito.")
             elif line.startswith(("ERROR:", "WARNING:")):
                 error_lines.append(line)
@@ -1115,7 +1214,10 @@ class DownloaderApp:
         return_code = self.current_process.wait()
         if return_code != 0 and self.is_running and not self.download_cancel.is_set():
             detail = "\n".join(error_lines) if error_lines else f"código {return_code}"
-            raise RuntimeError(detail)
+            unsupported_page = not transfer_started and bool(error_lines) and bool(re.match(
+                r"ERROR:\s+(?:\[generic\]\s+)?Unsupported URL\b", error_lines[-1], re.IGNORECASE,
+            ))
+            raise DownloadFailure(detail, transfer_started=transfer_started, unsupported_page=unsupported_page)
         if return_code == 0:
             if not video_only:
                 self.post_ui("item_progress", 100.0)
