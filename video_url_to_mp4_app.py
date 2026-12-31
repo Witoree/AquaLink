@@ -16,7 +16,7 @@ from tkinter import filedialog, messagebox, ttk
 
 
 APP_NAME = "AquaLink"
-APP_VERSION = "3.1.0"
+APP_VERSION = "3.1.1"
 APP_TITLE = f"{APP_NAME} {APP_VERSION} — mídia pública"
 YTDLP_DOWNLOAD_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
 YTDLP_SUMS_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
@@ -25,10 +25,9 @@ VIDEO_MODE = "Vídeo + áudio (MP4)"
 AUDIO_MODE = "Somente áudio"
 VIDEO_QUALITY_OPTIONS = ("Melhor qualidade", "Até 1080p", "Até 720p", "Arquivo menor")
 AUDIO_QUALITY_OPTIONS = (
-    "Melhor áudio original",
-    "FLAC (sem perdas adicionais)",
+    "M4A (recomendado para Vegas)",
     "MP3 (qualidade máxima)",
-    "M4A (mais compatível)",
+    "WAV (sem compressão)",
 )
 
 
@@ -464,7 +463,7 @@ class DownloaderApp:
             if self.quality.get() not in AUDIO_QUALITY_OPTIONS:
                 self.quality.set(AUDIO_QUALITY_OPTIONS[0])
             self.format_hint.configure(
-                text="Original preserva a melhor faixa disponível. FLAC evita novas perdas, mas não recupera compressão da fonte."
+                text="Saída garantida em M4A, MP3 ou WAV. O AquaLink nunca entrega Opus ou WebM como arquivo final."
             )
             self.compatibility_check.configure(state="disabled")
             self.download_btn.configure(text="♪  BAIXAR ÁUDIO")
@@ -576,7 +575,7 @@ class DownloaderApp:
 
     def get_format_selector(self):
         if self.media_mode.get() == AUDIO_MODE:
-            return "bestaudio/best"
+            return "bestaudio[ext=m4a]/bestaudio[acodec!*=opus]/bestaudio/best"
         selected = self.quality.get()
         if selected == "Até 1080p":
             return "bv*[height<=1080]+ba/b[height<=1080]"
@@ -588,13 +587,11 @@ class DownloaderApp:
 
     def get_audio_format(self):
         selected = self.quality.get()
-        if selected == "FLAC (sem perdas adicionais)":
-            return "flac"
         if selected == "MP3 (qualidade máxima)":
             return "mp3"
-        if selected == "M4A (mais compatível)":
-            return "m4a"
-        return "best"
+        if selected == "WAV (sem compressão)":
+            return "wav"
+        return "m4a"
 
     def start_downloads(self):
         if self.is_running:
