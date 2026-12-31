@@ -1,8 +1,8 @@
 <img src="aqualink.png" width="96" alt="Ícone do AquaLink">
 
-# AquaLink 3.0.0
+# AquaLink 3.1.0
 
-Esta cópia conserva o programa, o manual e a receita de compilação disponível.
+Esta cópia conserva o programa e o manual.
 
 [Manual original](README.txt)
 

@@ -1,7 +1,15 @@
-AQUA/LINK 3.0
+AQUA/LINK 3.1
 ==============
 
-Aplicativo local para salvar mídia pública/autorizada em MP4 com yt-dlp + FFmpeg.
+Aplicativo local para salvar mídia pública/autorizada como vídeo completo em MP4 ou somente áudio com yt-dlp + FFmpeg.
+
+Modos de saída
+--------------
+- Vídeo + áudio em MP4: melhor qualidade, até 1080p, até 720p ou arquivo menor.
+- Somente áudio: melhor faixa original, FLAC, MP3 em qualidade máxima ou M4A.
+- "Melhor áudio original" evita uma conversão desnecessária e preserva a qualidade entregue pela fonte.
+- FLAC não recupera detalhes já removidos pela compressão do site; apenas evita novas perdas durante a conversão.
+- Quando Node.js, Deno ou QuickJS está instalado, o AquaLink o detecta automaticamente para liberar a compatibilidade completa atual do YouTube.
 
 Compatibilidade principal
 -------------------------
