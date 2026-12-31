@@ -1,7 +1,13 @@
-AQUALINK 5.0.0
+AQUALINK 6.0.0
 Baixar e converter, no seu computador.
 
 NOVIDADES
+- Conversor com MP4, MKV, MOV, WebM, AVI e GIF.
+- Áudio em M4A, MP3, WAV, FLAC, AAC, OGG, Opus, AIFF e WMA.
+- Nova aba Criar GIFs: fotos em sequência, com ordem visível e ajustável.
+- Ajustes de tempo por imagem, tamanho, enquadramento e repetição do GIF.
+- Lançador renovado na primeira preparação e verificações independentes
+  de ferramentas em paralelo; cache das próximas aberturas preservado.
 - A janela aparece pronta, sem o retângulo branco durante a construção.
 - Ferramentas são verificadas em segundo plano; versões já conferidas são lembradas.
 - Interface aqua simplificada, com temas claro e escuro.
@@ -10,13 +16,13 @@ NOVIDADES
 - Motor oficial yt-dlp 2026.10.23.233055, verificado por SHA-256.
 
 COMO ABRIR
-EXE: abra AquaLink-5.0.exe. Na primeira vez, ele prepara os arquivos em
+EXE: abra AquaLink-6.0.0.exe. Na primeira vez, ele prepara os arquivos em
 %LOCALAPPDATA%\AquaLink\app. Uma pequena janela mostra o andamento.
 Nas próximas aberturas, os arquivos prontos são reutilizados.
 Não exige instalar Python e não exige acesso de administrador.
 
 ZIP PORTÁTIL: extraia o ZIP inteiro e abra AquaLink.exe dentro da pasta
-AquaLink-5.0. Mantenha a pasta _internal junto ao executável.
+AquaLink-6.0.0. Mantenha a pasta _internal junto ao executável.
 A versão ZIP já está descompactada após extração e abre diretamente.
 
 BAIXAR
@@ -36,19 +42,31 @@ Windows ainda podem impedir o download; o painel informa a causa.
 
 CONVERTER ARQUIVOS
 Abra Converter arquivos e adicione um ou vários arquivos locais.
-Vídeo: MP4 e MKV. Áudio: M4A, MP3, WAV e FLAC.
+Vídeo: MP4, MKV, MOV, WebM, AVI e GIF.
+Áudio: M4A, MP3, WAV, FLAC, AAC, OGG, Opus, AIFF e WMA.
 Escolha formato, qualidade e pasta, e clique em Converter arquivos.
 Copiar vídeo sem recodificar acelera trocas de contêiner com codecs compatíveis.
 Originais são preservados. Resultados recebem " - convertido" no nome.
 O botão Parar cancela a operação e limpa temporários incompletos.
+GIF não possui áudio; os perfis de qualidade controlam resolução e quadros.
+
+CRIAR GIFS
+Abra Criar GIFs e adicione fotos usando o seletor de sequência.
+Cada clique acrescenta uma imagem à ordem escolhida. Os números mostram
+qual foto vem primeiro, segundo e assim por diante. Seleções por Shift
+acrescentam o intervalo na ordem exibida. Confira a lista antes de criar.
+Você também pode reorganizar a sequência depois de adicionar as imagens.
+Na lateral direita, ajuste o tempo por imagem, tamanho, enquadramento e
+repetição. Tempos menores deixam a animação mais rápida.
+Escolha a pasta e crie o GIF. As fotos originais são preservadas.
 
 TEMA E ATALHOS
 Claro/Escuro no cabeçalho. A preferência é lembrada na próxima abertura.
-Ctrl+1: Baixar mídia. Ctrl+2: Converter arquivos.
+Ctrl+1: Baixar mídia. Ctrl+2: Converter arquivos. Ctrl+3: Criar GIFs.
 Delete na fila do conversor: remover a seleção.
 
 FERRAMENTAS
-Inclui yt-dlp, FFmpeg, FFprobe, Node.js, Python e Tcl/Tk.
+Inclui yt-dlp, FFmpeg, FFprobe, Node.js, Python, Tcl/Tk e Pillow.
 Atualizar motor consulta o canal nightly oficial do yt-dlp e verifica SHA-256
 antes de instalar a atualização local. Não troca um motor válido por um mais antigo.
 Licenças e fontes dos componentes: THIRD_PARTY.txt e pasta licenses.

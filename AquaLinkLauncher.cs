@@ -12,11 +12,11 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("AquaLink")]
-[assembly: AssemblyDescription("AquaLink 5.0 — baixar e converter")]
+[assembly: AssemblyDescription("AquaLink 6.0.0 — baixar, converter e criar GIFs")]
 [assembly: AssemblyCompany("AquaLink")]
 [assembly: AssemblyProduct("AquaLink")]
-[assembly: AssemblyVersion("5.0.0.0")]
-[assembly: AssemblyFileVersion("5.0.0.0")]
+[assembly: AssemblyVersion("6.0.0.0")]
+[assembly: AssemblyFileVersion("6.0.0.0")]
 
 internal sealed class BundleFile
 {
@@ -31,10 +31,12 @@ internal sealed class PrepareWindow : Form
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     private readonly Label status;
     private readonly ProgressBar progress;
+    private int lastReported = -1;
     internal PrepareWindow()
     {
-        Text = "AquaLink 5.0";
-        ClientSize = new Size(440, 178);
+        Text = "AquaLink 6.0.0";
+        ClientSize = new Size(464, 208);
+        AutoScaleMode = AutoScaleMode.Dpi;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterScreen;
         ControlBox = false;
@@ -42,29 +44,41 @@ internal sealed class PrepareWindow : Form
         ForeColor = Color.FromArgb(224, 245, 249);
         Font = new Font("Segoe UI", 10);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        Panel accent = new Panel();
+        accent.BackColor = Color.FromArgb(76, 204, 219);
+        accent.Dock = DockStyle.Top;
+        accent.Height = 4;
+        Controls.Add(accent);
         Label title = new Label();
-        title.Text = "AquaLink 5.0";
+        title.Text = "AquaLink";
         title.Font = new Font("Segoe UI", 21, FontStyle.Bold);
         title.Location = new Point(24, 20);
         title.Size = new Size(390, 40);
         Controls.Add(title);
+        Label subtitle = new Label();
+        subtitle.Text = "6.0.0  /  BAIXAR · CONVERTER · CRIAR GIFS";
+        subtitle.Font = new Font("Segoe UI", 8, FontStyle.Bold);
+        subtitle.ForeColor = Color.FromArgb(76, 204, 219);
+        subtitle.Location = new Point(27, 66);
+        subtitle.Size = new Size(410, 20);
+        Controls.Add(subtitle);
         status = new Label();
-        status.Text = "Preparando os arquivos na primeira abertura…";
+        status.Text = "Preparando esta versão para você…";
         status.ForeColor = Color.FromArgb(160, 198, 210);
-        status.Location = new Point(26, 75);
-        status.Size = new Size(390, 23);
+        status.Location = new Point(26, 104);
+        status.Size = new Size(410, 23);
         Controls.Add(status);
         progress = new ProgressBar();
-        progress.Location = new Point(27, 116);
-        progress.Size = new Size(386, 12);
+        progress.Location = new Point(27, 143);
+        progress.Size = new Size(410, 10);
         progress.Style = ProgressBarStyle.Continuous;
         Controls.Add(progress);
         Label hint = new Label();
-        hint.Text = "As próximas aberturas usam os arquivos já preparados.";
+        hint.Text = "Só na primeira vez. Depois, o AquaLink abre direto.";
         hint.Font = new Font("Segoe UI", 8);
         hint.ForeColor = Color.FromArgb(160, 198, 210);
-        hint.Location = new Point(26, 140);
-        hint.Size = new Size(390, 22);
+        hint.Location = new Point(26, 171);
+        hint.Size = new Size(410, 22);
         Controls.Add(hint);
     }
 
@@ -88,7 +102,15 @@ internal sealed class PrepareWindow : Form
     {
         if (!IsHandleCreated || IsDisposed) return;
         int value = total == 0 ? 100 : (int)Math.Min(100, completed * 100 / total);
-        BeginInvoke((Action)delegate { progress.Value = value; });
+        // Large bundles report for each copied block. Queue only percentage
+        // changes so disk work cannot fill the UI queue with duplicate updates.
+        if (Interlocked.Exchange(ref lastReported, value) == value) return;
+        BeginInvoke((Action)delegate
+        {
+            if (IsDisposed) return;
+            progress.Value = value;
+            status.Text = "Preparando esta versão para você…  " + value + "%";
+        });
     }
 }
 
@@ -148,7 +170,7 @@ internal static class AquaLinkLauncher
         {
             if (!prepareOnly)
                 MessageBox.Show("Não foi possível abrir o AquaLink.\n\n" + error.Message + "\n\nVocê também pode usar a versão portátil em ZIP.",
-                    "AquaLink 5.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "AquaLink 6.0.0", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

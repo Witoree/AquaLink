@@ -18,7 +18,7 @@ import uuid
 import zipfile
 
 SOURCE = Path(__file__).resolve().parent
-VERSION = "5.0.0"
+VERSION = "6.0.0"
 
 
 def digest(path):
@@ -44,6 +44,8 @@ def preflight(args):
     print("Python:", sys.version.split()[0], "| Tcl:", interpreter.eval("info patchlevel"))
     if importlib.util.find_spec("PyInstaller") is None:
         raise RuntimeError("Instale PyInstaller neste Python: python -m pip install PyInstaller==6.22.0")
+    if importlib.util.find_spec("PIL") is None:
+        raise RuntimeError("Instale Pillow neste Python: python -m pip install Pillow==12.3.0")
     tools = args.tools_dir.expanduser().resolve()
     missing = [str(tools / name) for name in ("yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "node.exe")
                if not (tools / name).is_file()]
@@ -102,7 +104,7 @@ def main():
     parser.add_argument("--tools-dir", type=Path, default=SOURCE / "bin", help="Pasta com yt-dlp, FFmpeg, FFprobe e Node")
     parser.add_argument("--output-root", type=Path, default=SOURCE / "release", help="Pasta que receberá uma nova subpasta por build")
     parser.add_argument("--work-root", type=Path, default=SOURCE / "build", help="Pasta de trabalho; cada build usa uma subpasta nova")
-    parser.add_argument("--stem", default="AquaLink-5.0", help="Nome-base dos arquivos gerados")
+    parser.add_argument("--stem", default="AquaLink-6.0.0", help="Nome-base dos arquivos gerados")
     parser.add_argument("--portable-only", action="store_true", help="Gera apenas a pasta e ZIP portáteis, sem compilar C#")
     parser.add_argument("--csc", help="Caminho de csc.exe do .NET Framework 4.x")
     parser.add_argument("--check-only", action="store_true", help="Verifica dependências sem compilar")

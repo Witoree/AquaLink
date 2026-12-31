@@ -25,6 +25,23 @@ def prepare_startup(bundled_engine, managed_engine, bundle_dir, ffmpeg_path, ffp
     cancelled = cancel_event or threading.Event()
     if cancelled.is_set():
         return None
+    # Runtime probing and engine preparation are independent. A cold runtime
+    # --version check can finish while yt-dlp is being verified or copied.
+    # This daemon only publishes plain data and never touches Tk.
+    runtime_ready = threading.Event()
+    runtime_result = {}
+
+    def find_runtime():
+        try:
+            if not cancelled.is_set():
+                runtime_result["value"] = detect_js_runtime(bundle_dir)
+        except Exception as exc:
+            runtime_result["error"] = exc
+        finally:
+            runtime_ready.set()
+
+    runtime_worker = threading.Thread(target=find_runtime, name="AquaLinkRuntime", daemon=True)
+    runtime_worker.start()
     try:
         selected_engine = ensure_managed_engine(bundled_engine, managed_engine)
     except (OSError, RuntimeError):
@@ -40,7 +57,14 @@ def prepare_startup(bundled_engine, managed_engine, bundle_dir, ffmpeg_path, ffp
             missing.append(name)
     if cancelled.is_set():
         return None
-    runtime = detect_js_runtime(bundle_dir)
+    while not runtime_ready.wait(0.05):
+        if cancelled.is_set():
+            return None
+    if cancelled.is_set():
+        return None
+    if "error" in runtime_result:
+        raise runtime_result["error"]
+    runtime = runtime_result.get("value")
     return StartupResult(str(selected_engine), runtime, version, tuple(missing))
 
 

@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Callable
 
 
-VIDEO_FORMATS = ("mp4", "mkv")
-AUDIO_FORMATS = ("m4a", "mp3", "wav", "flac")
+VIDEO_FORMATS = ("mp4", "mkv", "mov", "webm", "avi", "gif")
+AUDIO_FORMATS = ("m4a", "mp3", "wav", "flac", "aac", "ogg", "opus", "aiff", "wma")
 SUPPORTED_FORMATS = VIDEO_FORMATS + AUDIO_FORMATS
 _QUALITY = {"high": (18, "256k", "320k"), "balanced": (22, "192k", "192k"), "small": (27, "128k", "128k")}
 _TEXT_SUBTITLES = {"subrip", "srt", "ass", "ssa", "mov_text", "text", "webvtt", "microdvd", "mpl2", "jacosub", "sami", "realtext", "subviewer", "subviewer1", "vplayer", "pjs"}
@@ -122,6 +122,76 @@ def _streams(info, kind):
     return [stream for stream in info["streams"] if stream.get("codec_type") == kind]
 
 
+def _extra_video_options(fmt, video, audios, subtitles, settings, log):
+    """Additional containers leave the established MP4/MKV profiles intact."""
+    index = video["index"]
+    expected = {"video": 1, "audio": 0, "subtitle": 0, "attachment": 0}
+    selected = {index}
+    crf, aac_rate, mp3_rate = _QUALITY[settings.quality]
+    if fmt == "gif":
+        fps, width = {"high": (20, 1280), "balanced": (15, 720), "small": (10, 480)}[settings.quality]
+        # A fresh palette per frame avoids retaining the entire decoded video
+        # while waiting for a global palette, including for long sources.
+        graph = (f"[0:{index}]fps={fps},scale=w='min({width},iw)':h=-1:flags=lanczos,"
+                 "split[frames][colors];[colors]palettegen=stats_mode=single[palette];"
+                 "[frames][palette]paletteuse=new=1:dither=sierra2_4a[gifout]")
+        log(f"GIF animado: até {width} px de largura, {fps} quadros/s, repetição contínua; sem áudio.")
+        return ["-filter_complex", graph, "-map", "[gifout]", "-an", "-sn", "-dn", "-loop", "0"], expected, selected
+    options = ["-map", f"0:{index}"]
+    for stream in audios:
+        options += ["-map", f"0:{stream['index']}"]
+        selected.add(stream["index"])
+    expected["audio"] = len(audios)
+    codec = video.get("codec_name", "")
+    can_copy = ((fmt == "mov" and codec == "h264" and video.get("pix_fmt") == "yuv420p")
+                or (fmt == "webm" and codec in {"vp8", "vp9", "av1"})
+                or (fmt == "avi" and codec in {"mpeg4", "mjpeg"}))
+    if settings.copy_video and can_copy:
+        options += ["-c:v", "copy"]
+        log(f"Vídeo: cópia direta de {codec.upper()}, sem recodificação.")
+    else:
+        if settings.copy_video:
+            log("O vídeo de origem não é compatível com a cópia direta neste formato; será recodificado.")
+        options += ["-pix_fmt", "yuv420p", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"]
+        if fmt == "webm":
+            value = {"high": 26, "balanced": 32, "small": 38}[settings.quality]
+            options += ["-c:v", "libvpx-vp9", "-crf", str(value), "-b:v", "0", "-deadline", "good", "-cpu-used", "3"]
+            log("Vídeo: VP9, WebM; a codificação pode levar mais tempo que MP4.")
+        elif fmt == "avi":
+            value = {"high": 2, "balanced": 5, "small": 8}[settings.quality]
+            options += ["-c:v", "mpeg4", "-q:v", str(value), "-vtag", "XVID"]
+            log("Vídeo: MPEG-4, contêiner AVI.")
+        else:
+            options += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf)]
+            log("Vídeo: H.264, contêiner MOV.")
+        if video.get("color_transfer") in {"smpte2084", "arib-std-b67"}:
+            log("Aviso: este perfil de 8 bits não preserva HDR. Para preservá-lo, use MKV com cópia direta.")
+    audio_codec = {"mov": "aac", "webm": "libopus", "avi": "libmp3lame"}[fmt]
+    if audios:
+        options += ["-c:a", audio_codec, "-b:a", mp3_rate if fmt == "avi" else aac_rate]
+        if fmt in {"webm", "avi"}:
+            options += ["-ar", "48000"]
+            for output_index, stream in enumerate(audios):
+                if int(stream.get("channels") or 2) > 2:
+                    options += [f"-ac:a:{output_index}", "2"]
+                    log(f"Áudio {stream['index']}: convertido para estéreo para compatibilidade com {fmt.upper()}.")
+        log(f"Áudio: {len(audios)} faixa(s), codec {audio_codec}.")
+    else:
+        log("A origem não possui áudio; o vídeo será exportado sem som.")
+    for stream in subtitles:
+        if fmt == "avi" or stream.get("codec_name") not in _TEXT_SUBTITLES:
+            continue
+        out_codec = "mov_text" if fmt == "mov" else "webvtt"
+        options += ["-map", f"0:{stream['index']}", f"-c:s:{expected['subtitle']}", out_codec]
+        selected.add(stream["index"])
+        expected["subtitle"] += 1
+        log(f"Legenda {stream['index']}: convertida para {out_codec}; estilos podem não ser preservados.")
+    if fmt == "mov":
+        options += ["-movflags", "+faststart", "-tag:v", "avc1"]
+    log(f"Conteúdo da saída: 1 vídeo, {expected['audio']} áudio(s), {expected['subtitle']} legenda(s).")
+    return options, expected, selected
+
+
 def _build_output_options(info, settings, log):
     fmt = settings.output_format.lower().lstrip(".")
     crf, aac_rate, mp3_rate = _QUALITY[settings.quality]
@@ -133,7 +203,11 @@ def _build_output_options(info, settings, log):
     options = []
     selected = set()
     expected = {"video": 0, "audio": 0, "subtitle": 0, "attachment": 0}
-    if fmt in VIDEO_FORMATS:
+    if fmt in VIDEO_FORMATS and fmt not in ("mp4", "mkv"):
+        if not videos:
+            raise ConversionError("O arquivo não possui uma faixa de vídeo. Escolha um formato de áudio para convertê-lo.")
+        options, expected, selected = _extra_video_options(fmt, videos[0], audios, subtitles, settings, log)
+    elif fmt in VIDEO_FORMATS:
         if not videos:
             raise ConversionError("O arquivo não possui uma faixa de vídeo. Escolha um formato de áudio para convertê-lo.")
         video = videos[0]
@@ -205,18 +279,34 @@ def _build_output_options(info, settings, log):
         elif fmt == "wav":
             options += ["-c:a", "pcm_s16le", "-rf64", "auto"]
             log("Áudio: primeira faixa → WAV PCM de 16 bits, sem compressão.")
-        else:
+        elif fmt == "flac":
             options += ["-c:a", "flac", "-compression_level", "8"]
             log("Áudio: primeira faixa → FLAC, compressão sem perdas adicionais do áudio decodificado.")
+        elif fmt == "aiff":
+            options += ["-c:a", "pcm_s16be"]
+            log("Áudio: primeira faixa → AIFF PCM de 16 bits, sem compressão.")
+        elif fmt == "aac":
+            options += ["-c:a", "aac", "-b:a", aac_rate, "-f", "adts"]
+            log(f"Áudio: primeira faixa → AAC {aac_rate}, arquivo ADTS.")
+        elif fmt == "ogg":
+            options += ["-c:a", "libvorbis", "-q:a", str({"high": 8, "balanced": 5, "small": 2}[settings.quality])]
+            log("Áudio: primeira faixa → Ogg Vorbis.")
+        elif fmt in ("opus", "wma"):
+            codec = "libopus" if fmt == "opus" else "wmav2"
+            options += ["-c:a", codec, "-b:a", aac_rate, "-ar", "48000" if fmt == "opus" else "44100"]
+            if int(stream.get("channels") or 2) > 2:
+                options += ["-ac", "2"]
+                log(f"O áudio multicanal será convertido para estéreo para compatibilidade com {fmt.upper()}.")
+            log(f"Áudio: primeira faixa → {fmt.upper()} {aac_rate}.")
         if len(audios) > 1:
             log(f"Aviso: a origem possui {len(audios)} faixas de áudio; este formato exporta somente a primeira (faixa {stream['index']}).")
     discarded = [s for s in info["streams"] if s["index"] not in selected]
     if discarded:
         descriptions = ", ".join(f"{s.get('codec_type', 'desconhecida')} #{s['index']} ({s.get('codec_name', '?')})" for s in discarded)
         log(f"Faixas que não entram neste arquivo de saída: {descriptions}. O original permanece intacto.")
-    if info.get("chapters") and fmt not in ("mp4", "mkv", "m4a"):
-        log("Os capítulos não serão incluídos neste formato de áudio.")
-    options += ["-map_metadata", "0", "-map_chapters", "0" if fmt in ("mp4", "mkv", "m4a") else "-1", "-max_muxing_queue_size", "4096"]
+    if info.get("chapters") and fmt not in ("mp4", "mkv", "mov", "m4a"):
+        log("Os capítulos não serão incluídos neste formato de saída.")
+    options += ["-map_metadata", "0", "-map_chapters", "0" if fmt in ("mp4", "mkv", "mov", "m4a") else "-1", "-max_muxing_queue_size", "4096"]
     return options, expected
 
 

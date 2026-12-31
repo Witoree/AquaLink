@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from converter_panel import ConverterPanel
+from gif_panel import GifPanel
 from aqua_theme import LIGHT, DARK, WidgetPalette, load_theme, save_theme
 from download_errors import friendly_error as describe_download_error
 from engine_support import detect_js_runtime, ensure_managed_engine, download_official_engine
@@ -23,8 +24,8 @@ APP_STARTED_AT = time.perf_counter()
 
 
 APP_NAME = "AquaLink"
-APP_VERSION = "5.0.0"
-APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar e converter"
+APP_VERSION = "6.0.0"
+APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar, converter e criar GIFs"
 
 VIDEO_MODE = "Vídeo + áudio (MP4)"
 VIDEO_ONLY_MODE = "Somente vídeo (sem áudio)"
@@ -174,8 +175,9 @@ class Section(tk.Frame):
 
 
 class DownloaderApp:
-    def __init__(self, root):
+    def __init__(self, root, show_ui=True):
         self.started_at = time.perf_counter()
+        self.show_ui = show_ui
         COLORS.update(LIGHT)
         self.theme_name = "light"
         self.root = root
@@ -242,7 +244,8 @@ class DownloaderApp:
     def show_window(self):
         if self.closing:
             return
-        self.root.deiconify()
+        if self.show_ui:
+            self.root.deiconify()
         self.root.update_idletasks()
         self.startup_report["window_seconds"] = round(time.perf_counter() - APP_STARTED_AT, 3)
         self.write_startup_report()
@@ -404,6 +407,7 @@ class DownloaderApp:
         self.theme_name = name
         self.configure_styles()
         self.converter.configure_styles()
+        self.gif_creator.configure_styles()
         for selected, button in self.theme_buttons.items():
             button.configure(bg=COLORS["panel_alt"] if selected == name else COLORS["glass"],
                              fg=COLORS["sun"] if selected == name and name == "dark" else COLORS["water_dark"],
@@ -440,11 +444,15 @@ class DownloaderApp:
         self.build_download_ui(self.download_page)
         self.converter = ConverterPanel(self.notebook, self.ffmpeg_path, self.ffprobe_path, COLORS, on_busy=self.refresh_status)
         self.notebook.add(self.converter, text="⇄  Converter arquivos")
+        self.gif_creator = GifPanel(self.notebook, self.ffmpeg_path, self.ffprobe_path, COLORS,
+                                   on_busy=self.refresh_status)
+        self.notebook.add(self.gif_creator, text="▧  Criar GIFs")
         self.root.bind("<Control-Key-1>", lambda event: self.notebook.select(0))
         self.root.bind("<Control-Key-2>", lambda event: self.notebook.select(1))
+        self.root.bind("<Control-Key-3>", lambda event: self.notebook.select(2))
         self.update_output_mode()
         self.log(f"{APP_NAME} {APP_VERSION} iniciado.")
-        self.log("Cole seus links para baixar. Para arquivos locais, abra Converter arquivos.")
+        self.log("Cole links para baixar, converta arquivos ou monte uma sequência em Criar GIFs.")
 
     def build_download_ui(self, parent):
         shell = tk.Frame(parent, bg=COLORS["bg"], padx=18, pady=14)
@@ -591,10 +599,15 @@ class DownloaderApp:
     def refresh_status(self, _busy=None):
         download = self.is_running
         convert = hasattr(self, "converter") and self.converter.is_running
+        gif = hasattr(self, "gif_creator") and self.gif_creator.is_running
         if self.startup_pending:
             text = "Preparando ferramentas"
         elif self.engine_updating:
             text = "Atualizando motor"
+        elif gif and (download or convert):
+            text = "Processando mídia e GIF"
+        elif gif:
+            text = "Criando GIF"
         elif download and convert:
             text = "Baixando e convertendo"
         elif download:
@@ -606,7 +619,7 @@ class DownloaderApp:
         else:
             text = "Tudo pronto"
         self.status_label.configure(text=text)
-        self.status_dot.configure(fg=COLORS["water"] if download or convert or self.engine_updating or self.startup_pending
+        self.status_dot.configure(fg=COLORS["water"] if download or convert or gif or self.engine_updating or self.startup_pending
                                   else COLORS["success"] if self.startup_ready else COLORS["danger"])
 
     def paste_urls(self):
@@ -626,11 +639,12 @@ class DownloaderApp:
         if self.is_running:
             self.stop_downloads()
         self.converter.stop()
+        self.gif_creator.stop()
         self.root.withdraw()
         self.wait_for_close()
 
     def wait_for_close(self):
-        if self.is_running or self.converter.is_running or self.engine_updating:
+        if self.is_running or self.converter.is_running or self.gif_creator.is_running or self.engine_updating:
             self.root.after(100, self.wait_for_close)
         else:
             self.root.destroy()
@@ -1137,9 +1151,10 @@ class DownloaderApp:
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
+    if len(sys.argv) == 3 and sys.argv[1] in ("--self-test", "--self-test-headless"):
         import packaged_check
-        raise SystemExit(packaged_check.run(sys.modules[__name__], sys.argv[2]))
+        raise SystemExit(packaged_check.run(sys.modules[__name__], sys.argv[2],
+                                           headless=sys.argv[1] == "--self-test-headless"))
     if os.name == "nt":
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AquaLink.Desktop")

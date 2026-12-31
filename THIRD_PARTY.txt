@@ -1,4 +1,4 @@
-AquaLink 5.0 — componentes e avisos
+AquaLink 6.0.0 — componentes e avisos
 
 As licenças e avisos originais estão na pasta licenses. Os componentes abaixo
 são executados localmente. Seus projetos e autores mantêm seus direitos.
@@ -33,8 +33,11 @@ PyInstaller 6.22.0: bootloader e runtime sob os termos de sua licença com a
 exceção de distribuição. licenses/PyInstaller-COPYING.txt
 https://pyinstaller.org/
 
-Lançador com cache criado para AquaLink 5.0: código-fonte AquaLinkLauncher.cs
+Lançador com cache criado para AquaLink 6.0.0: código-fonte AquaLinkLauncher.cs
 no pacote de fontes. Licença MIT em licenses/AquaLink-launcher-MIT.txt.
 
 O lançador usa .NET Framework fornecido pelo Windows; não inclui um runtime
 .NET separado. Não há atualizações automáticas de componentes na abertura.
+
+Pillow 12.3.0: processamento de imagens, licença MIT-CMU e avisos incluídos.
+https://python-pillow.org/ — licenses/Pillow-LICENSE.txt

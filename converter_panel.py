@@ -7,14 +7,15 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from media_converter import CancelledError, ConversionSettings, convert_file
+from media_converter import (AUDIO_FORMATS, VIDEO_FORMATS, CancelledError,
+                             ConversionSettings, convert_file)
 
 
 class ConverterPanel(tk.Frame):
     """A self-contained conversion view. Worker threads only publish queue events."""
 
-    VIDEO_FORMATS = ("MP4", "MKV")
-    AUDIO_FORMATS = ("M4A", "MP3", "WAV", "FLAC")
+    VIDEO_FORMATS = tuple(fmt.upper() for fmt in VIDEO_FORMATS)
+    AUDIO_FORMATS = tuple(fmt.upper() for fmt in AUDIO_FORMATS)
     QUALITIES = {"Alta qualidade": "high", "Equilíbrio": "balanced", "Arquivo menor": "small"}
 
     def __init__(self, master, ffmpeg_path, ffprobe_path, colors, on_busy=None, **kwargs):
@@ -72,7 +73,7 @@ class ConverterPanel(tk.Frame):
         hero = tk.Frame(self, bg=c["bg"])
         hero.grid(row=0, column=0, sticky="ew", padx=20, pady=(10, 9))
         self._label(hero, "Seu arquivo. Em outro formato.", font=("Segoe UI Semibold", 21)).pack(anchor="w")
-        self._label(hero, "Vídeo e áudio, convertidos no seu computador.", fg=c["muted"]).pack(anchor="w", pady=(3, 0))
+        self._label(hero, "Vídeo, GIF e áudio, convertidos no seu computador.", fg=c["muted"]).pack(anchor="w", pady=(3, 0))
 
         body = tk.Frame(self, bg=c["bg"])
         body.grid(row=1, column=0, sticky="nsew", padx=20, pady=(0, 16))
@@ -91,7 +92,7 @@ class ConverterPanel(tk.Frame):
         self.add_button = self._button(title, "+  Adicionar", self._choose_files, compact=True)
         self.add_button.pack(side="right")
         self._locked_widgets.append(self.add_button)
-        self._label(files_card, "MKV, MP4, WebM, MOV, MP3, WAV e outros formatos.",
+        self._label(files_card, "MP4, MKV, WebM, MOV, AVI, GIF e formatos de áudio.",
                     fg=c["muted"], font=("Segoe UI", 9)).grid(row=1, column=0, sticky="w", padx=17, pady=(0, 11))
 
         queue_frame = tk.Frame(files_card, bg=c["panel"])
@@ -254,7 +255,7 @@ class ConverterPanel(tk.Frame):
         if self.is_running:
             return
         paths = filedialog.askopenfilenames(parent=self.winfo_toplevel(), title="Adicionar vídeos ou áudios",
-                                            filetypes=[("Vídeo e áudio", "*.mkv *.mp4 *.webm *.mov *.avi *.m4v *.ts *.mts *.m2ts *.mpg *.mpeg *.flv *.wmv *.mp3 *.m4a *.wav *.flac *.aac *.ogg *.opus *.aiff *.wma"),
+                                            filetypes=[("Vídeo e áudio", "*.mkv *.mp4 *.webm *.mov *.avi *.gif *.m4v *.ts *.mts *.m2ts *.mpg *.mpeg *.flv *.wmv *.mp3 *.m4a *.wav *.flac *.aac *.ogg *.opus *.aif *.aiff *.wma"),
                                                        ("Todos os arquivos", "*.*")])
         self.add_files(paths)
 
@@ -316,11 +317,23 @@ class ConverterPanel(tk.Frame):
 
     def _format_changed(self):
         hints = {"MP4": "MP4 · vídeo H.264 + áudio AAC", "MKV": "MKV · vídeo H.264 + áudio AAC",
+                 "MOV": "MOV · vídeo H.264 + áudio AAC", "WEBM": "WebM · vídeo VP9 + áudio Opus",
+                 "AVI": "AVI · vídeo MPEG-4 + áudio MP3", "GIF": "GIF · sem áudio; qualidade ajusta tamanho/FPS",
                  "M4A": "M4A · áudio AAC, compacto e compatível", "MP3": "MP3 · áudio para ouvir em qualquer lugar",
-                 "WAV": "WAV · áudio PCM sem compressão", "FLAC": "FLAC · áudio com compressão sem perdas"}
+                 "WAV": "WAV · áudio PCM sem compressão", "FLAC": "FLAC · áudio com compressão sem perdas",
+                 "AAC": "AAC · áudio compacto em arquivo ADTS", "OGG": "OGG · áudio Vorbis",
+                 "OPUS": "Opus · áudio compacto, 48 kHz", "AIFF": "AIFF · áudio PCM sem compressão",
+                 "WMA": "WMA · Windows Media Audio, 44,1 kHz"}
+        can_copy = self.mode_var.get() == "video" and self.format_var.get() != "GIF"
+        if can_copy:
+            self.copy_frame.grid()
+        else:
+            self.copy_var.set(False)
+            self.copy_frame.grid_remove()
         hint = hints[self.format_var.get()]
-        if self.copy_var.get() and self.mode_var.get() == "video":
-            hint = f"{self.format_var.get()} · vídeo original + áudio AAC"
+        if self.copy_var.get() and can_copy:
+            audio_codec = {"WEBM": "Opus", "AVI": "MP3"}.get(self.format_var.get(), "AAC")
+            hint = f"{self.format_var.get()} · vídeo original se compatível + {audio_codec}"
         self.format_hint.configure(text=hint)
         self._update_quality_state()
 
@@ -329,7 +342,7 @@ class ConverterPanel(tk.Frame):
 
     def _update_quality_state(self):
         # Quality continues to control audio bitrate while video is copied.
-        quality_enabled = not self.is_running and self.format_var.get() not in ("WAV", "FLAC")
+        quality_enabled = not self.is_running and self.format_var.get() not in ("WAV", "FLAC", "AIFF")
         self.quality_combo.configure(state="readonly" if quality_enabled else "disabled")
 
     def _choose_output(self):
