@@ -1,27 +1,23 @@
-import hashlib
 import os
 import queue
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 import threading
-import urllib.request
-from pathlib import Path
 from urllib.parse import urlparse
 
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from converter_panel import ConverterPanel
 from aqua_theme import LIGHT, DARK, WidgetPalette, load_theme, save_theme
+from download_errors import friendly_error as describe_download_error
+from engine_support import detect_js_runtime, ensure_managed_engine, download_official_engine
+from browser_session import SESSION_OPTIONS, session_arguments
 
 
 APP_NAME = "AquaLink"
-APP_VERSION = "4.0.1"
+APP_VERSION = "4.1.0"
 APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar e converter"
-YTDLP_DOWNLOAD_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
-YTDLP_SUMS_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
 
 VIDEO_MODE = "Vídeo + áudio (MP4)"
 AUDIO_MODE = "Somente áudio"
@@ -68,13 +64,6 @@ def managed_bin_dir():
     path = os.path.join(base, "AquaLink", "bin")
     os.makedirs(path, exist_ok=True)
     return path
-
-
-def detect_js_runtime():
-    for runtime, executable in (("deno", "deno"), ("node", "node"), ("quickjs", "qjs")):
-        if shutil.which(executable):
-            return runtime
-    return None
 
 
 def platform_for(url):
@@ -206,11 +195,13 @@ class DownloaderApp:
         self.download_cancel = threading.Event()
         self.engine_updating = False
         self.closing = False
+        self.session_choice = tk.StringVar(value="Sem sessão")
+        self.cookie_file = None
 
         self.ytdlp_path = self.prepare_ytdlp()
         self.ffmpeg_path = bundled_path(binary_name("ffmpeg"))
         self.ffprobe_path = bundled_path(binary_name("ffprobe"))
-        self.js_runtime = detect_js_runtime()
+        self.js_runtime = detect_js_runtime(getattr(sys, "_MEIPASS", app_dir()))
 
         self.configure_styles()
         self.build_ui()
@@ -224,10 +215,8 @@ class DownloaderApp:
         bundled = bundled_path(binary_name("yt-dlp"))
         target = os.path.join(managed_bin_dir(), binary_name("yt-dlp"))
         try:
-            if not os.path.exists(target) and os.path.exists(bundled):
-                shutil.copy2(bundled, target)
-            return target if os.path.exists(target) else bundled
-        except OSError:
+            return ensure_managed_engine(bundled, target)
+        except (OSError, RuntimeError):
             return bundled
 
     def configure_styles(self):
@@ -441,6 +430,22 @@ class DownloaderApp:
         HoverButton(platform_bar, text="Limpar", compact=True, command=self.clear_urls).pack(side="right")
         HoverButton(platform_bar, text="Colar links", compact=True, command=self.paste_urls).pack(side="right", padx=6)
 
+        session_row = tk.Frame(source.body, bg=COLORS["panel"])
+        session_row.pack(fill="x", pady=(10, 0))
+        tk.Label(session_row, text="Sessão do navegador", bg=COLORS["panel"], fg=COLORS["muted"],
+                 font=("Segoe UI", 9)).pack(side="left", padx=(0, 8))
+        self.session_box = ttk.Combobox(session_row, textvariable=self.session_choice, state="readonly",
+                                      style="Aqua.TCombobox", values=list(SESSION_OPTIONS), width=19)
+        self.session_box.pack(side="left", fill="x", expand=True)
+        self.session_box.bind("<<ComboboxSelected>>", self.select_session)
+        self.session_file_btn = HoverButton(session_row, text="Arquivo…", compact=True, command=self.choose_cookie_file)
+        self.session_file_btn.pack(side="left", padx=(6, 0))
+        HoverButton(session_row, text="?", compact=True, command=self.session_help).pack(side="left", padx=(6, 0))
+        self.session_hint = tk.Label(source.body, text="Opcional: use sua sessão quando o site pedir verificação.",
+                                     bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 8),
+                                     anchor="w", justify="left", wraplength=500)
+        self.session_hint.pack(fill="x", pady=(5, 0))
+
         output = Section(left, 2, "Destino", "PASTA LOCAL")
         output.pack(fill="x", pady=(14, 0))
         output.body.grid_columnconfigure(0, weight=1)
@@ -619,7 +624,7 @@ class DownloaderApp:
         self.engine_label.configure(text=f"APP {APP_VERSION}  •  MOTOR {version}")
         self.log(f"Motor {version} + FFmpeg detectados.")
         if self.js_runtime:
-            self.log(f"JavaScript {self.js_runtime} ativo para compatibilidade completa com YouTube.")
+            self.log(f"JavaScript {self.js_runtime.split(':', 1)[0]} ativo para o YouTube.")
         else:
             self.log("JavaScript externo não encontrado; alguns formatos do YouTube podem ficar indisponíveis.")
 
@@ -654,6 +659,37 @@ class DownloaderApp:
     def clear_urls(self):
         self.url_text.delete("1.0", "end")
         self.refresh_platforms()
+
+    def select_session(self, _event=None):
+        choice = self.session_choice.get()
+        if SESSION_OPTIONS.get(choice) == "file":
+            if not self.cookie_file:
+                self.choose_cookie_file()
+                return
+            hint = "Arquivo selecionado: " + os.path.basename(self.cookie_file)
+        elif choice == "Sem sessão":
+            hint = "Opcional: use sua sessão quando o site pedir verificação."
+        else:
+            hint = f"Usará a sessão do {choice}. Feche o navegador antes de baixar."
+        self.session_hint.configure(text=hint)
+
+    def choose_cookie_file(self):
+        if self.is_running:
+            return
+        filename = filedialog.askopenfilename(title="Selecionar cookies exportados pelo navegador",
+                                              filetypes=[("Cookies Netscape", "*.txt"), ("Todos os arquivos", "*.*")])
+        if filename:
+            self.cookie_file = filename
+            self.session_choice.set("Arquivo cookies.txt")
+        elif not self.cookie_file and self.session_choice.get() == "Arquivo cookies.txt":
+            self.session_choice.set("Sem sessão")
+        self.select_session()
+
+    def session_help(self):
+        messagebox.showinfo(APP_TITLE, "O YouTube pode pedir verificação mesmo em vídeos públicos.\n\n"
+                            "Escolha Brave para usar sua sessão local. Feche também os processos do navegador em segundo plano.\n\n"
+                            "Se o Windows impedir a leitura (DPAPI), use Arquivo cookies.txt com cookies do YouTube exportados por você no formato Netscape.\n\n"
+                            "A seleção vale apenas enquanto o AquaLink está aberto. Cookies são dados de acesso: não compartilhe o arquivo. A cópia temporária é apagada ao terminar.")
 
     def choose_output_folder(self):
         folder = filedialog.askdirectory(title="Escolher pasta de saída")
@@ -709,6 +745,10 @@ class DownloaderApp:
         if not out_dir:
             messagebox.showwarning(APP_TITLE, "Escolha uma pasta de saída.")
             return
+        session = SESSION_OPTIONS.get(self.session_choice.get())
+        if session == "file" and (not self.cookie_file or not os.path.isfile(self.cookie_file)):
+            messagebox.showwarning(APP_TITLE, "Selecione o arquivo cookies.txt antes de baixar.")
+            return
         if not all(os.path.exists(path) for path in (self.ytdlp_path, self.ffmpeg_path, self.ffprobe_path)):
             messagebox.showerror(APP_TITLE, "O motor de download ou o FFmpeg não foi encontrado.")
             return
@@ -726,6 +766,8 @@ class DownloaderApp:
         self.download_btn.configure(state="disabled")
         self.update_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
+        self.session_box.configure(state="disabled")
+        self.session_file_btn.configure(state="disabled")
         self.progress["value"] = 0
         self.current_label.configure(text="0%")
         self.progress_label.configure(text=f"0 / {len(urls)} ITENS")
@@ -734,6 +776,7 @@ class DownloaderApp:
         settings = (
             self.media_mode.get(), self.get_format_selector(), self.get_audio_format(), self.compatible_mp4.get(),
             self.embed_metadata.get(), self.embed_thumbnail.get(),
+            session, self.cookie_file,
         )
         threading.Thread(target=self.download_all, args=(urls, out_dir, *settings), daemon=True).start()
 
@@ -752,7 +795,7 @@ class DownloaderApp:
             except OSError as exc:
                 self.log(f"Não foi possível parar: {exc}")
 
-    def download_all(self, urls, out_dir, media_mode, format_selector, audio_format, compatible_mp4, embed_metadata, embed_thumbnail):
+    def download_all(self, urls, out_dir, media_mode, format_selector, audio_format, compatible_mp4, embed_metadata, embed_thumbnail, session=None, cookie_file=None):
         completed = 0
         failed = 0
         self.post_ui("log", f"Fila iniciada: {len(urls)} item(ns).")
@@ -764,6 +807,7 @@ class DownloaderApp:
                 self.download_one(
                     url, out_dir, media_mode, format_selector, audio_format,
                     compatible_mp4, embed_metadata, embed_thumbnail,
+                    session, cookie_file,
                 )
                 if self.download_cancel.is_set():
                     break
@@ -788,6 +832,8 @@ class DownloaderApp:
         self.download_btn.configure(state="normal")
         self.update_btn.configure(state="normal")
         self.stop_btn.configure(state="disabled")
+        self.session_box.configure(state="readonly")
+        self.session_file_btn.configure(state="normal")
         self.status_label.configure(text="PRONTO")
         self.status_dot.configure(fg=COLORS["success"] if failed == 0 else COLORS["danger"])
         self.refresh_status()
@@ -800,7 +846,15 @@ class DownloaderApp:
 
     def download_one(
         self, url, out_dir, media_mode, format_selector, audio_format,
-        compatible_mp4, embed_metadata, embed_thumbnail,
+        compatible_mp4, embed_metadata, embed_thumbnail, session=None, cookie_file=None,
+    ):
+        with session_arguments(session, cookie_file) as auth_args:
+            return self._download_one(url, out_dir, media_mode, format_selector, audio_format,
+                                      compatible_mp4, embed_metadata, embed_thumbnail, auth_args)
+
+    def _download_one(
+        self, url, out_dir, media_mode, format_selector, audio_format,
+        compatible_mp4, embed_metadata, embed_thumbnail, auth_args,
     ):
         audio_only = media_mode == AUDIO_MODE
         output_template = os.path.join(out_dir, "%(title).180B [%(id)s].%(ext)s")
@@ -820,7 +874,8 @@ class DownloaderApp:
             "-o", output_template,
         ]
         if self.js_runtime:
-            cmd.extend(["--js-runtimes", self.js_runtime])
+            cmd.extend(["--no-js-runtimes", "--js-runtimes", self.js_runtime])
+        cmd.extend(auth_args)
         if audio_only:
             cmd.extend(["--extract-audio", "--audio-format", audio_format])
             if audio_format in {"mp3", "m4a"}:
@@ -833,7 +888,7 @@ class DownloaderApp:
             cmd.append("--embed-metadata")
         if embed_thumbnail:
             cmd.append("--embed-thumbnail")
-        cmd.append(url)
+        cmd.extend(["--", url])
 
         startupinfo = None
         creationflags = 0
@@ -867,12 +922,13 @@ class DownloaderApp:
                 self.post_ui("log", "Incluindo metadados...")
             elif "has already been downloaded" in line:
                 self.post_ui("log", "Arquivo já existe; nada foi sobrescrito.")
-            elif line.startswith("ERROR:"):
+            elif line.startswith(("ERROR:", "WARNING:")):
                 error_lines.append(line)
+                error_lines = error_lines[-12:]
 
         return_code = self.current_process.wait()
         if return_code != 0 and self.is_running:
-            detail = error_lines[-1] if error_lines else f"código {return_code}"
+            detail = "\n".join(error_lines) if error_lines else f"código {return_code}"
             raise RuntimeError(detail)
         if return_code == 0:
             self.post_ui("item_progress", 100.0)
@@ -880,19 +936,7 @@ class DownloaderApp:
 
     @staticmethod
     def friendly_error(detail):
-        lower = detail.lower()
-        if "login" in lower or "sign in" in lower or "cookies" in lower:
-            return "Este conteúdo exige login/cookies. O AquaLink aceita apenas mídia pública."
-        if "private" in lower:
-            return "Este conteúdo é privado e não pode ser baixado."
-        if "drm" in lower:
-            return "Este conteúdo usa DRM e não é compatível."
-        if "unsupported url" in lower:
-            return "Este link ainda não é suportado pelo motor atual."
-        if "video unavailable" in lower or "not available" in lower:
-            return "O vídeo não está disponível publicamente."
-        cleaned = re.sub(r"^ERROR:\s*", "", detail, flags=re.IGNORECASE)
-        return f"Falha: {cleaned[:260]}"
+        return describe_download_error(detail)
 
     def update_engine(self):
         if self.is_running or self.engine_updating:
@@ -906,42 +950,12 @@ class DownloaderApp:
         threading.Thread(target=self.update_engine_worker, daemon=True).start()
 
     def update_engine_worker(self):
-        temp_path = None
         try:
-            request = urllib.request.Request(YTDLP_SUMS_URL, headers={"User-Agent": f"AquaLink/{APP_VERSION}"})
-            with urllib.request.urlopen(request, timeout=30) as response:
-                sums = response.read().decode("utf-8", errors="replace")
-            expected = None
-            for line in sums.splitlines():
-                parts = line.split()
-                if len(parts) >= 2 and parts[-1].lstrip("*") == "yt-dlp.exe":
-                    expected = parts[0].lower()
-                    break
-            if not expected or not re.fullmatch(r"[0-9a-f]{64}", expected):
-                raise RuntimeError("checksum oficial não encontrado")
-
             target = os.path.join(managed_bin_dir(), "yt-dlp.exe")
-            fd, temp_path = tempfile.mkstemp(prefix="yt-dlp-", suffix=".exe", dir=managed_bin_dir())
-            os.close(fd)
-            request = urllib.request.Request(YTDLP_DOWNLOAD_URL, headers={"User-Agent": f"AquaLink/{APP_VERSION}"})
-            with urllib.request.urlopen(request, timeout=120) as response, open(temp_path, "wb") as output:
-                shutil.copyfileobj(response, output)
-            digest = hashlib.sha256(Path(temp_path).read_bytes()).hexdigest().lower()
-            if digest != expected:
-                raise RuntimeError("o arquivo baixado não passou na verificação SHA-256")
-            os.replace(temp_path, target)
-            temp_path = None
-            self.ytdlp_path = target
-            version = self.binary_version(target)
+            self.ytdlp_path, version = download_official_engine(target, f"AquaLink/{APP_VERSION}")
             self.post_ui("engine_updated", True, version)
         except Exception as exc:
             self.post_ui("engine_updated", False, str(exc))
-        finally:
-            if temp_path:
-                try:
-                    os.remove(temp_path)
-                except OSError:
-                    pass
 
     def finish_engine_update(self, success, detail):
         self.engine_updating = False
@@ -958,6 +972,12 @@ class DownloaderApp:
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
+        import packaged_check
+        raise SystemExit(packaged_check.run(sys.modules[__name__], sys.argv[2]))
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AquaLink.Desktop")
     root = tk.Tk()
     DownloaderApp(root)
     root.mainloop()

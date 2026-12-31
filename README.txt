@@ -1,5 +1,29 @@
-AQUA / LINK 4.0.1
+AQUA / LINK 4.1.0
 Baixar e converter, no seu computador.
+
+NOVIDADES 4.1.0
+Ícone do AquaLink na janela e na barra de tarefas.
+Motor yt-dlp nightly 2026.09.27.232945 e JavaScript incluídos no EXE.
+Atualizações verificadas por SHA-256, com troca atômica e sem voltar para
+uma versão antiga do motor já instalada.
+Mensagens distinguem verificação antirrobô, sessão expirada, conteúdo
+restrito, falha de conexão e bloqueio de leitura de cookies pelo Windows.
+
+SESSÃO DO NAVEGADOR (OPCIONAL)
+Em Links de origem, escolha Brave, Chrome, Edge ou Firefox para usar uma
+sessão sua já aberta no site. Feche o navegador, inclusive processos em
+segundo plano, antes de baixar. A seleção é explícita e vale só até fechar
+o AquaLink. O aplicativo não pede a senha nem exporta os cookies do navegador.
+Se a proteção do Windows impedir a leitura (erro DPAPI), selecione Arquivo
+cookies.txt e um arquivo exportado por você no formato Netscape. O arquivo
+original é preservado; a cópia temporária é apagada ao terminar ou falhar.
+Cookies dão acesso à sua sessão: mantenha o arquivo local e não o compartilhe.
+
+O YouTube pode pedir verificação mesmo para vídeos públicos. Uma sessão
+válida pode ajudar, mas o programa não garante remover bloqueios do site.
+O link JbBDxvq0naQ foi testado nesta atualização: a conexão sem sessão recebeu
+a verificação antirrobô, e a leitura da sessão do Brave foi impedida por DPAPI.
+Não foi possível confirmar o download desse vídeo neste ambiente.
 
 APARÊNCIA
 Use o sol no cabeçalho para o modo claro e a lua para o modo escuro.
@@ -13,7 +37,7 @@ até 1080p, até 720p ou arquivo menor) ou somente áudio em M4A, MP3 ou WAV.
 Continuam disponíveis metadados, capa, fila, pasta de saída e atualização
 verificada do motor yt-dlp. Áudio baixado usa M4A por padrão; nunca Opus.
 YouTube, TikTok, Instagram, X/Twitter e outros sites compatíveis com yt-dlp.
-Use conteúdo público seu ou autorizado. Sem login, cookies, bypass ou DRM.
+Use mídia sua ou que você tenha autorização para baixar. DRM não é compatível.
 
 CONVERTER ARQUIVOS
 1. Abra a aba Converter arquivos no topo.
@@ -43,6 +67,6 @@ Ctrl+1: Baixar mídia. Ctrl+2: Converter arquivos.
 Delete na fila do conversor: remover a seleção.
 
 EXECUTÁVEL
-AQUA_LINK_MP4.exe inclui os motores yt-dlp, FFmpeg e FFprobe.
-O botão Atualizar motor consulta a versão oficial do yt-dlp no GitHub e
+AquaLink-4.1.0.exe inclui yt-dlp, FFmpeg, FFprobe e JavaScript (Node.js).
+O botão Atualizar motor consulta o canal nightly oficial do yt-dlp no GitHub e
 valida o SHA-256 antes de trocar o motor no perfil local do Windows.
