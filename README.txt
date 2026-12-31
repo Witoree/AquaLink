@@ -1,41 +1,42 @@
-AQUA/LINK 3.1.1
-==============
+AQUA / LINK 4.0.0
+Baixar e converter, no seu computador.
 
-Aplicativo local para salvar mídia pública/autorizada como vídeo completo em MP4 ou somente áudio com yt-dlp + FFmpeg.
+BAIXAR MÍDIA
+Cole um link por linha. Escolha vídeo completo em MP4 (melhor qualidade,
+até 1080p, até 720p ou arquivo menor) ou somente áudio em M4A, MP3 ou WAV.
+Continuam disponíveis metadados, capa, fila, pasta de saída e atualização
+verificada do motor yt-dlp. Áudio baixado usa M4A por padrão; nunca Opus.
+YouTube, TikTok, Instagram, X/Twitter e outros sites compatíveis com yt-dlp.
+Use conteúdo público seu ou autorizado. Sem login, cookies, bypass ou DRM.
 
-Modos de saída
---------------
-- Vídeo + áudio em MP4: melhor qualidade, até 1080p, até 720p ou arquivo menor.
-- Somente áudio: M4A compatível com Vegas, MP3 em qualidade máxima ou WAV sem compressão.
-- M4A é o formato de áudio padrão.
-- Opus e WebM nunca são usados como formato final do arquivo de áudio.
-- Quando Node.js, Deno ou QuickJS está instalado, o AquaLink o detecta automaticamente para liberar a compatibilidade completa atual do YouTube.
+CONVERTER ARQUIVOS
+1. Abra a aba Converter arquivos no topo.
+2. Adicione um ou vários vídeos/áudios locais.
+3. Escolha Vídeo ou Áudio, formato de saída e qualidade.
+4. Escolha a pasta e clique em Converter arquivos.
 
-Compatibilidade principal
--------------------------
-- YouTube
-- TikTok
-- Instagram
-- X / Twitter
-- Outros sites reconhecidos pelo yt-dlp
+Vídeo: MP4 e MKV. Exemplos: MKV para MP4, MP4 para MKV, WebM para MP4.
+MP4 padrão: H.264 e AAC para boa compatibilidade com editores e players.
+Áudio: M4A, MP3, WAV ou FLAC; também extrai áudio de um vídeo.
+Aceita entrada WebM e Opus e converte para o formato selecionado.
+WAV usa PCM de 16 bits. FLAC evita novas perdas, sem recuperar qualidade
+que já se perdeu na origem. Qualidade não se aplica a WAV e FLAC.
 
-Limites deliberados
--------------------
-- Não usa login, cookies ou credenciais.
-- Não contorna DRM, conteúdo privado, paywall ou restrições de conta.
-- Playlists ficam desativadas para evitar downloads acidentais em massa.
-- Use apenas em conteúdo seu, licenciado ou que você tem autorização para baixar.
-- Os sites mudam com frequência; use o botão ATUALIZAR MOTOR quando algum link público parar de funcionar.
+Copiar vídeo sem recodificar acelera a troca de contêiner quando os codecs
+são compatíveis. Se não forem, desmarque a opção e converta normalmente.
+Vídeo conserva a primeira faixa de vídeo e todas as faixas de áudio;
+arquivo de áudio exporta a primeira faixa de áudio. Tratamento de legendas,
+anexos e faixas não compatíveis é informado no painel de atividade.
 
-O botão ATUALIZAR MOTOR baixa somente o executável oficial do yt-dlp no GitHub e confere o SHA-256 oficial antes de instalar a atualização no perfil local do Windows.
+Originais são preservados. Resultados recebem " - convertido" no nome;
+arquivos existentes não são substituídos. Parar interrompe a conversão e
+limpa arquivos temporários incompletos. Falhas individuais não param o lote.
 
-Build
------
-O executável é gerado com PyInstaller em modo one-file/windowed e inclui:
-- yt-dlp.exe
-- ffmpeg.exe
-- ffprobe.exe
-- ffplay.exe
+ATALHOS
+Ctrl+1: Baixar mídia. Ctrl+2: Converter arquivos.
+Delete na fila do conversor: remover a seleção.
 
-Fonte: video_url_to_mp4_app.py
-Executável: dist\AQUA_LINK_MP4.exe
+EXECUTÁVEL
+AQUA_LINK_MP4.exe inclui os motores yt-dlp, FFmpeg e FFprobe.
+O botão Atualizar motor consulta a versão oficial do yt-dlp no GitHub e
+valida o SHA-256 antes de trocar o motor no perfil local do Windows.
