@@ -22,12 +22,15 @@ from browser_media import browser_candidates, find_chromium
 from browser_session import SESSION_OPTIONS, session_arguments
 from window_chrome import apply_window_chrome
 from startup_support import start_startup_worker
+from platform_support import (MONO_FONT, UI_FONT, UI_FONT_STRONG,
+                              app_data_dir, find_tool, open_folder, process_group_options,
+                              restore_child_environment, terminate_tree)
 
 APP_STARTED_AT = time.perf_counter()
 
 
 APP_NAME = "AquaLink"
-APP_VERSION = "7.0.0"
+APP_VERSION = "7.1.0"
 APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar, converter e comprimir"
 
 VIDEO_MODE = "Vídeo + áudio (MP4)"
@@ -72,9 +75,12 @@ def binary_name(name):
     return f"{name}.exe" if os.name == "nt" and not name.lower().endswith(".exe") else name
 
 
+def tool_path(name):
+    return find_tool(bundled_path(binary_name(name)), app_dir())
+
+
 def managed_bin_dir():
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    path = os.path.join(base, "AquaLink", "bin")
+    path = os.path.join(app_data_dir(), "bin")
     os.makedirs(path, exist_ok=True)
     return path
 
@@ -117,7 +123,9 @@ def stop_browser_probe(process):
             )
         except (OSError, subprocess.TimeoutExpired):
             pass
-    if process.poll() is None:
+    else:
+        terminate_tree(process)
+    if process.poll() is None and os.name == "nt":
         process.terminate()
 
 
@@ -140,7 +148,7 @@ class HoverButton(tk.Button):
             relief="flat",
             highlightthickness=0,
             cursor="hand2",
-            font=("Segoe UI Semibold", 9 if compact else 10),
+            font=(UI_FONT_STRONG, 9 if compact else 10),
             padx=10 if compact else 16,
             pady=5 if compact else 9,
             **kwargs,
@@ -177,7 +185,7 @@ class Section(tk.Frame):
             text=f"{number:02d}",
             bg=COLORS["panel"],
             fg=COLORS["water_dark"],
-            font=("Segoe UI Semibold", 8),
+            font=(UI_FONT_STRONG, 8),
             width=5,
         ).pack(side="left", fill="y")
         tk.Label(
@@ -185,7 +193,7 @@ class Section(tk.Frame):
             text=title,
             bg=COLORS["panel"],
             fg=COLORS["navy"],
-            font=("Segoe UI Semibold", 11),
+            font=(UI_FONT_STRONG, 11),
             padx=0,
         ).pack(side="left", fill="y")
         if subtitle:
@@ -194,7 +202,7 @@ class Section(tk.Frame):
                 text=subtitle,
                 bg=COLORS["panel"],
                 fg=COLORS["muted"],
-                font=("Segoe UI", 8),
+                font=(UI_FONT, 8),
                 padx=14,
             ).pack(side="right", fill="y")
         self.body = tk.Frame(self, bg=COLORS["panel"], padx=16, pady=10)
@@ -244,9 +252,9 @@ class DownloaderApp:
         self.startup_ready = False
         self.startup_cancel = threading.Event()
         self.startup_report = {"version": APP_VERSION}
-        self.ytdlp_path = bundled_path(binary_name("yt-dlp"))
-        self.ffmpeg_path = bundled_path(binary_name("ffmpeg"))
-        self.ffprobe_path = bundled_path(binary_name("ffprobe"))
+        self.ytdlp_path = tool_path("yt-dlp")
+        self.ffmpeg_path = tool_path("ffmpeg")
+        self.ffprobe_path = tool_path("ffprobe")
         self.js_runtime = None
 
         self.configure_styles()
@@ -278,7 +286,7 @@ class DownloaderApp:
         self.write_startup_report()
         self.startup_thread = start_startup_worker(
             self.ui_queue, self.ytdlp_path,
-            os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "AquaLink", "bin", binary_name("yt-dlp")),
+            os.path.join(app_data_dir(), "bin", binary_name("yt-dlp")),
             getattr(sys, "_MEIPASS", app_dir()), self.ffmpeg_path, self.ffprobe_path, self.startup_cancel,
         )
 
@@ -318,7 +326,7 @@ class DownloaderApp:
         self.refresh_status()
 
     def prepare_ytdlp(self):
-        bundled = bundled_path(binary_name("yt-dlp"))
+        bundled = tool_path("yt-dlp")
         target = os.path.join(managed_bin_dir(), binary_name("yt-dlp"))
         try:
             return ensure_managed_engine(bundled, target)
@@ -333,7 +341,7 @@ class DownloaderApp:
             pass
         style.configure("Aqua.TNotebook", background=COLORS["bg"], borderwidth=0, bordercolor=COLORS["bg"], lightcolor=COLORS["bg"], darkcolor=COLORS["bg"], tabmargins=[18, 8, 18, 0])
         style.configure("Aqua.TNotebook.Tab", background=COLORS["tab"], foreground=COLORS["muted"],
-                        padding=[24, 10], font=("Segoe UI Semibold", 11), borderwidth=0, bordercolor=COLORS["bg"], lightcolor=COLORS["bg"], darkcolor=COLORS["bg"])
+                        padding=[24, 10], font=(UI_FONT_STRONG, 11), borderwidth=0, bordercolor=COLORS["bg"], lightcolor=COLORS["bg"], darkcolor=COLORS["bg"])
         style.map("Aqua.TNotebook.Tab", background=[("selected", COLORS["white"]), ("active", COLORS["glass"])],
                   foreground=[("selected", COLORS["water_dark"])], padding=[("selected", [24, 10])])
         style.configure(
@@ -366,7 +374,7 @@ class DownloaderApp:
             "Aqua.TCheckbutton",
             background=COLORS["panel"],
             foreground=COLORS["navy"],
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         )
         style.map(
             "Aqua.TCheckbutton",
@@ -402,11 +410,11 @@ class DownloaderApp:
         header.bind("<Configure>", lambda event: self.draw_header(header, event.width))
         status = tk.Frame(header, bg=COLORS["bg"], padx=12, pady=7)
         self.status_window = header.create_window(1090, 22, anchor="ne", window=status)
-        self.status_dot = tk.Label(status, text="●", bg=COLORS["bg"], fg=COLORS["success"], font=("Segoe UI", 10))
+        self.status_dot = tk.Label(status, text="●", bg=COLORS["bg"], fg=COLORS["success"], font=(UI_FONT, 10))
         self.status_dot.grid(row=0, column=0, rowspan=2, padx=(0, 8))
-        self.status_label = tk.Label(status, text="Tudo pronto", bg=COLORS["bg"], fg=COLORS["navy"], font=("Segoe UI Semibold", 10))
+        self.status_label = tk.Label(status, text="Tudo pronto", bg=COLORS["bg"], fg=COLORS["navy"], font=(UI_FONT_STRONG, 10))
         self.status_label.grid(row=0, column=1, sticky="w")
-        self.engine_label = tk.Label(status, text=f"AquaLink {APP_VERSION}", bg=COLORS["bg"], fg=COLORS["muted"], font=("Segoe UI", 8))
+        self.engine_label = tk.Label(status, text=f"AquaLink {APP_VERSION}", bg=COLORS["bg"], fg=COLORS["muted"], font=(UI_FONT, 8))
         self.engine_label.grid(row=1, column=1, sticky="w")
 
         theme_box = tk.Frame(header, bg=COLORS["glass"], padx=3, pady=3,
@@ -415,7 +423,7 @@ class DownloaderApp:
         self.theme_buttons = {}
         for name, icon, label in (("light", "Claro", "Modo claro"), ("dark", "Escuro", "Modo escuro")):
             button = tk.Button(theme_box, text=icon, name=name, width=6, bd=0, relief="flat",
-                               font=("Segoe UI Semibold", 9), pady=7, bg=COLORS["glass"], fg=COLORS["water_dark"],
+                               font=(UI_FONT_STRONG, 9), pady=7, bg=COLORS["glass"], fg=COLORS["water_dark"],
                                activebackground=COLORS["panel_alt"], activeforeground=COLORS["navy"],
                                cursor="hand2", highlightthickness=1, highlightbackground=COLORS["glass"],
                                highlightcolor=COLORS["water_dark"], takefocus=True,
@@ -450,9 +458,9 @@ class DownloaderApp:
         canvas.configure(bg=COLORS["bg"])
         canvas.create_image(54, 47, image=self.header_icon, tags="scenery")
         canvas.create_text(100,37,text="AquaLink",anchor="w",fill=COLORS["navy"],
-                           font=("Segoe UI Semibold",27),tags="scenery")
+                           font=(UI_FONT_STRONG,27),tags="scenery")
         canvas.create_text(102,68,text="Sua mídia, do seu jeito.",anchor="w",fill=COLORS["muted"],
-                           font=("Segoe UI",10),tags="scenery")
+                           font=(UI_FONT,10),tags="scenery")
         canvas.create_line(24,95,width-24,95,fill=COLORS["line"],tags="scenery")
         canvas.tag_lower("scenery")
         canvas.coords(self.status_window, width-24, 24)
@@ -463,8 +471,8 @@ class DownloaderApp:
         footer = tk.Frame(self.root, bg=COLORS["footer"], height=28)
         footer.pack(side="bottom", fill="x")
         footer.pack_propagate(False)
-        tk.Label(footer, text="     ●  Processamento no seu computador", bg=COLORS["footer"], fg=COLORS["footer_text"], font=("Segoe UI", 8)).pack(side="left", fill="y")
-        tk.Label(footer, text=f"AquaLink  {APP_VERSION}     ", bg=COLORS["footer"], fg=COLORS["footer_text"], font=("Segoe UI", 8)).pack(side="right", fill="y")
+        tk.Label(footer, text="     ●  Processamento no seu computador", bg=COLORS["footer"], fg=COLORS["footer_text"], font=(UI_FONT, 8)).pack(side="left", fill="y")
+        tk.Label(footer, text=f"AquaLink  {APP_VERSION}     ", bg=COLORS["footer"], fg=COLORS["footer_text"], font=(UI_FONT, 8)).pack(side="right", fill="y")
         self.notebook = ttk.Notebook(self.root, style="Aqua.TNotebook")
         self.notebook.pack(fill="both", expand=True)
         self.download_page = tk.Frame(self.notebook, bg=COLORS["bg"])
@@ -495,9 +503,9 @@ class DownloaderApp:
         intro = tk.Frame(shell, bg=COLORS["bg"])
         intro.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
         tk.Label(intro, text="O próximo download começa aqui.", bg=COLORS["bg"], fg=COLORS["navy"],
-                 font=("Segoe UI Semibold", 20)).pack(anchor="w")
+                 font=(UI_FONT_STRONG, 20)).pack(anchor="w")
         tk.Label(intro, text="Cole um ou vários links e escolha como quer salvar.", bg=COLORS["bg"], fg=COLORS["muted"],
-                 font=("Segoe UI", 10)).pack(anchor="w", pady=(3, 0))
+                 font=(UI_FONT, 10)).pack(anchor="w", pady=(3, 0))
 
         left = tk.Frame(shell, bg=COLORS["bg"])
         left.grid(row=1, column=0, sticky="nsew", padx=(0, 7))
@@ -509,7 +517,7 @@ class DownloaderApp:
         tk.Label(
             source.body,
             text="YouTube  ·  TikTok  ·  Instagram  ·  X/Twitter  ·  players na web",
-            bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9),
+            bg=COLORS["panel"], fg=COLORS["muted"], font=(UI_FONT, 9),
         ).pack(anchor="w", pady=(0, 7))
 
         text_wrap = tk.Frame(source.body, bg=COLORS["water"], padx=1, pady=1)
@@ -517,7 +525,7 @@ class DownloaderApp:
         self.url_text = tk.Text(
             text_wrap, height=8, wrap="word", undo=True, bd=0, highlightthickness=0,
             bg=COLORS["white"], fg=COLORS["navy"], insertbackground=COLORS["water_dark"],
-            selectbackground=COLORS["selection"], font=("Consolas", 10), padx=10, pady=10,
+            selectbackground=COLORS["selection"], font=(MONO_FONT, 10), padx=10, pady=10,
         )
         url_scroll = ttk.Scrollbar(text_wrap, command=self.url_text.yview)
         url_scroll.pack(side="right", fill="y")
@@ -529,7 +537,7 @@ class DownloaderApp:
         platform_bar = tk.Frame(source.body, bg=COLORS["panel"])
         platform_bar.pack(fill="x", pady=(8, 0))
         self.platform_label = tk.Label(
-            platform_bar, text="Aguardando links", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI Semibold", 8)
+            platform_bar, text="Aguardando links", bg=COLORS["panel"], fg=COLORS["muted"], font=(UI_FONT_STRONG, 8)
         )
         self.platform_label.pack(side="left")
         HoverButton(platform_bar, text="Limpar", compact=True, command=self.clear_urls).pack(side="right")
@@ -538,7 +546,7 @@ class DownloaderApp:
         session_row = tk.Frame(source.body, bg=COLORS["panel"])
         session_row.pack(fill="x", pady=(10, 0))
         tk.Label(session_row, text="Sessão do navegador", bg=COLORS["panel"], fg=COLORS["muted"],
-                 font=("Segoe UI", 9)).pack(side="left", padx=(0, 8))
+                 font=(UI_FONT, 9)).pack(side="left", padx=(0, 8))
         self.session_box = ttk.Combobox(session_row, textvariable=self.session_choice, state="readonly",
                                       style="Aqua.TCombobox", values=list(SESSION_OPTIONS), width=19)
         self.session_box.pack(side="left", fill="x", expand=True)
@@ -547,7 +555,7 @@ class DownloaderApp:
         self.session_file_btn.pack(side="left", padx=(6, 0))
         HoverButton(session_row, text="?", compact=True, command=self.session_help).pack(side="left", padx=(6, 0))
         self.session_hint = tk.Label(source.body, text="Opcional: use sua sessão quando o site pedir verificação.",
-                                     bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 8),
+                                     bg=COLORS["panel"], fg=COLORS["muted"], font=(UI_FONT, 8),
                                      anchor="w", justify="left", wraplength=500)
         self.session_hint.pack(fill="x", pady=(5, 0))
 
@@ -556,7 +564,7 @@ class DownloaderApp:
         output.body.grid_columnconfigure(0, weight=1)
         self.output_entry = tk.Entry(
             output.body, textvariable=self.output_folder, bg=COLORS["white"], fg=COLORS["navy"],
-            insertbackground=COLORS["water_dark"], relief="solid", bd=1, font=("Consolas", 9),
+            insertbackground=COLORS["water_dark"], relief="solid", bd=1, font=(MONO_FONT, 9),
         )
         self.output_entry.grid(row=0, column=0, sticky="ew", ipady=7)
         HoverButton(output.body, text="Escolher", command=self.choose_output_folder, compact=True).grid(row=0, column=1, padx=(8, 0))
@@ -568,13 +576,13 @@ class DownloaderApp:
         selectors.pack(fill="x", pady=(0, 8))
         selectors.columnconfigure(0, weight=3)
         selectors.columnconfigure(1, weight=2)
-        tk.Label(selectors, text="O que baixar", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9)).grid(row=0, column=0, sticky="w", pady=(0, 5))
+        tk.Label(selectors, text="O que baixar", bg=COLORS["panel"], fg=COLORS["muted"], font=(UI_FONT, 9)).grid(row=0, column=0, sticky="w", pady=(0, 5))
         mode_box = ttk.Combobox(selectors, textvariable=self.media_mode, state="readonly", style="Aqua.TCombobox",
                                 values=[VIDEO_MODE, VIDEO_ONLY_MODE, AUDIO_MODE], width=25)
         self.mode_box = mode_box
         mode_box.grid(row=1, column=0, sticky="ew", padx=(0, 8))
         mode_box.bind("<<ComboboxSelected>>", self.update_output_mode)
-        self.profile_label = tk.Label(selectors, text="Qualidade", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9))
+        self.profile_label = tk.Label(selectors, text="Qualidade", bg=COLORS["panel"], fg=COLORS["muted"], font=(UI_FONT, 9))
         self.profile_label.grid(row=0, column=1, sticky="w", pady=(0, 5))
         self.quality_box = ttk.Combobox(selectors, textvariable=self.quality, state="readonly", style="Aqua.TCombobox",
                                        values=VIDEO_QUALITY_OPTIONS, width=17)
@@ -582,7 +590,7 @@ class DownloaderApp:
         self.format_hint = tk.Label(
             options.body,
             text="O MP4 sempre inclui vídeo e áudio.",
-            bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 8),
+            bg=COLORS["panel"], fg=COLORS["muted"], font=(UI_FONT, 8),
             justify="left", wraplength=350,
         )
         self.format_hint.pack(anchor="w", pady=(0, 6))
@@ -612,9 +620,9 @@ class DownloaderApp:
         self.progress.pack(fill="x", pady=(11, 3))
         progress_row = tk.Frame(transfer.body, bg=COLORS["panel"])
         progress_row.pack(fill="x")
-        self.current_label = tk.Label(progress_row, text="0%", bg=COLORS["panel"], fg=COLORS["water_dark"], font=("Consolas", 8))
+        self.current_label = tk.Label(progress_row, text="0%", bg=COLORS["panel"], fg=COLORS["water_dark"], font=(MONO_FONT, 8))
         self.current_label.pack(side="left")
-        self.progress_label = tk.Label(progress_row, text="0 / 0 ITENS", bg=COLORS["panel"], fg=COLORS["muted"], font=("Consolas", 8))
+        self.progress_label = tk.Label(progress_row, text="0 / 0 ITENS", bg=COLORS["panel"], fg=COLORS["muted"], font=(MONO_FONT, 8))
         self.progress_label.pack(side="right")
 
         console = Section(right, 5, "Atividade")
@@ -622,7 +630,7 @@ class DownloaderApp:
         self.log_box = tk.Text(
             console.body, height=3, wrap="word", state="disabled", bg=COLORS["console"], fg=COLORS["console_text"],
             insertbackground=COLORS["white"], selectbackground=COLORS["water_dark"], bd=0,
-            highlightthickness=0, font=("Segoe UI", 9), padx=9, pady=8,
+            highlightthickness=0, font=(UI_FONT, 9), padx=9, pady=8,
         )
         self.log_box.pack(fill="both", expand=True)
         self.update_btn = HoverButton(console.head, text="Atualizar motor", compact=True, command=self.update_engine)
@@ -821,7 +829,7 @@ class DownloaderApp:
     def session_help(self):
         messagebox.showinfo(APP_TITLE, "O YouTube pode pedir verificação mesmo em vídeos públicos.\n\n"
                             "Escolha Brave para usar sua sessão local. Feche também os processos do navegador em segundo plano.\n\n"
-                            "Se o Windows impedir a leitura (DPAPI), use Arquivo cookies.txt com cookies do YouTube exportados por você no formato Netscape.\n\n"
+                            "Se o sistema impedir a leitura, use Arquivo cookies.txt com cookies do YouTube exportados por você no formato Netscape.\n\n"
                             "A seleção vale apenas enquanto o AquaLink está aberto. Cookies são dados de acesso: não compartilhe o arquivo. A cópia temporária é apagada ao terminar.")
 
     def choose_output_folder(self):
@@ -835,7 +843,7 @@ class DownloaderApp:
             return
         os.makedirs(folder, exist_ok=True)
         try:
-            os.startfile(folder)
+            open_folder(folder)
         except OSError as exc:
             messagebox.showerror(APP_TITLE, f"Não foi possível abrir a pasta.\n\n{exc}")
 
@@ -931,7 +939,7 @@ class DownloaderApp:
                     threading.Thread(target=subprocess.run, args=(["taskkill", "/PID", str(process.pid), "/T", "/F"],),
                                      kwargs={"capture_output": True, "creationflags": subprocess.CREATE_NO_WINDOW}, daemon=True).start()
                 else:
-                    process.terminate()
+                    terminate_tree(process)
                 self.log("Parando a transferência atual...")
             except OSError as exc:
                 self.log(f"Não foi possível parar: {exc}")
@@ -1091,8 +1099,8 @@ class DownloaderApp:
     def _find_browser_sources(self, url):
         browser = find_chromium()
         if not browser:
-            raise RuntimeError("Instale o Chrome ou o Edge para localizar mídias em players na web.")
-        node = shutil.which(bundled_path(binary_name("node")))
+            raise RuntimeError("Instale o Chrome, o Chromium, o Edge ou o Brave para localizar mídias em players na web.")
+        node = shutil.which(tool_path("node"))
         if not node:
             raise RuntimeError("Node.js não foi encontrado para abrir o player da página.")
         interactive = platform_for(url) == "ZStream"
@@ -1110,6 +1118,7 @@ class DownloaderApp:
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 text=True, encoding="utf-8", errors="replace",
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                **process_group_options(),
             )
             self.current_process = process
             if self.download_cancel.is_set():
@@ -1178,9 +1187,13 @@ class DownloaderApp:
         self.current_process = subprocess.Popen(
             cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             encoding="utf-8", errors="replace", startupinfo=startupinfo, creationflags=creationflags,
+            **process_group_options(),
         )
         if self.download_cancel.is_set():
-            self.current_process.terminate()
+            if os.name == "nt":
+                self.current_process.terminate()
+            else:
+                terminate_tree(self.current_process)
         error_lines = []
         transfer_started = False
         for raw_line in self.current_process.stdout:
@@ -1241,7 +1254,7 @@ class DownloaderApp:
 
     def update_engine_worker(self):
         try:
-            target = os.path.join(managed_bin_dir(), "yt-dlp.exe")
+            target = os.path.join(managed_bin_dir(), binary_name("yt-dlp"))
             self.ytdlp_path, version = download_official_engine(target, f"AquaLink/{APP_VERSION}")
             self.post_ui("engine_updated", True, version)
         except Exception as exc:
@@ -1264,6 +1277,7 @@ class DownloaderApp:
 
 
 def main():
+    restore_child_environment()
     if len(sys.argv) == 3 and sys.argv[1] in ("--self-test", "--self-test-headless"):
         import packaged_check
         raise SystemExit(packaged_check.run(sys.modules[__name__], sys.argv[2],
@@ -1271,7 +1285,7 @@ def main():
     if os.name == "nt":
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AquaLink.Desktop")
-    root = tk.Tk()
+    root = tk.Tk(className=APP_NAME)
     root.withdraw()
     DownloaderApp(root)
     root.mainloop()

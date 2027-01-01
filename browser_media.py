@@ -9,7 +9,8 @@ from urllib.parse import urlsplit
 
 def find_chromium():
     if os.name != "nt":
-        for name in ("google-chrome", "chromium", "microsoft-edge"):
+        for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+                     "microsoft-edge", "microsoft-edge-stable", "brave", "brave-browser"):
             executable = shutil.which(name)
             if executable:
                 return executable

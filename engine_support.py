@@ -14,6 +14,8 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 
+from platform_support import app_data_dir, engine_asset_name
+
 
 NIGHTLY_API_URL = "https://api.github.com/repos/yt-dlp/yt-dlp-nightly-builds/releases/latest"
 NIGHTLY_RELEASE_ROOT = "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases"
@@ -25,8 +27,7 @@ _MAX_CACHED_VERSIONS = 48
 
 
 def _version_cache_path():
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return Path(base) / "AquaLink" / "cache" / "binary-versions.json"
+    return app_data_dir() / "cache" / "binary-versions.json"
 
 
 def _file_fingerprint(executable):
@@ -197,7 +198,7 @@ def detect_js_runtime(bundled_dir=None):
 
 def _new_stage(target):
     target.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, name = tempfile.mkstemp(prefix=".aqualink-engine-", suffix=".exe", dir=str(target.parent))
+    descriptor, name = tempfile.mkstemp(prefix=".aqualink-engine-", suffix=".exe" if os.name == "nt" else "", dir=str(target.parent))
     os.close(descriptor)
     return Path(name)
 
@@ -273,7 +274,7 @@ def _read_url(url, user_agent, limit):
     return data
 
 
-def _release_assets(release):
+def _release_assets(release, engine):
     if not isinstance(release, dict) or release.get("draft"):
         raise RuntimeError("O GitHub não retornou uma versão oficial disponível.")
     tag = release.get("tag_name")
@@ -286,7 +287,7 @@ def _release_assets(release):
     if not isinstance(assets, list):
         raise RuntimeError("A versão oficial não contém os arquivos necessários.")
     urls = {}
-    for filename in ("yt-dlp.exe", "SHA2-256SUMS"):
+    for filename in (engine, "SHA2-256SUMS"):
         matches = [asset for asset in assets if isinstance(asset, dict) and asset.get("name") == filename]
         expected_url = f"{NIGHTLY_RELEASE_ROOT}/download/{tag}/{filename}"
         if len(matches) != 1 or matches[0].get("browser_download_url") != expected_url:
@@ -295,10 +296,10 @@ def _release_assets(release):
     return tag, urls
 
 
-def _expected_digest(checksums):
+def _expected_digest(checksums, engine):
     matches = []
     for line in checksums.decode("utf-8").splitlines():
-        match = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?yt-dlp\.exe", line.strip())
+        match = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?" + re.escape(engine), line.strip())
         if match:
             matches.append(match.group(1).lower())
     if len(matches) != 1:
@@ -331,18 +332,21 @@ def download_official_engine(target, user_agent):
     that exact release tag, avoiding the moving/latest checksum race.
     """
     target = Path(target)
+    engine = engine_asset_name()
     release = json.loads(_read_url(NIGHTLY_API_URL, user_agent, 4 * 1024 * 1024))
-    tag, urls = _release_assets(release)
+    tag, urls = _release_assets(release, engine)
     current_version = engine_version(target)
     if current_version and _version_key(current_version) >= _version_key(tag):
         return str(target), current_version
-    checksum = _expected_digest(_read_url(urls["SHA2-256SUMS"], user_agent, 4 * 1024 * 1024))
+    checksum = _expected_digest(_read_url(urls["SHA2-256SUMS"], user_agent, 4 * 1024 * 1024), engine)
     stage = None
     try:
         stage = _new_stage(target)
-        actual = _download_asset(urls["yt-dlp.exe"], stage, user_agent)
+        actual = _download_asset(urls[engine], stage, user_agent)
         if actual != checksum:
             raise RuntimeError("O SHA256 do motor baixado não corresponde ao arquivo oficial.")
+        if os.name != "nt":
+            stage.chmod(0o755)
         version = engine_version(stage, force_refresh=True)
         if version != tag:
             raise RuntimeError("O motor baixado não executou corretamente ou informou uma versão inesperada.")

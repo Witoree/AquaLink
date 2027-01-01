@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import tkinter as tk
+from platform_support import app_data_dir
 
 LIGHT = {
     'sky':'#bcecf1', 'sky_light':'#e8f7f8', 'water':'#008ca0', 'water_dark':'#006f83',
@@ -35,7 +36,7 @@ DARK = {
 }
 
 def preferences_path():
-    return Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'AquaLink' / 'preferences.json'
+    return app_data_dir() / 'preferences.json'
 
 def load_theme():
     try:

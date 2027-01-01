@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from media_converter import (AUDIO_FORMATS, VIDEO_FORMATS, CancelledError,
                              ConversionSettings, convert_file)
+from platform_support import UI_FONT, UI_FONT_STRONG, open_folder
 
 
 class ConverterPanel(tk.Frame):
@@ -47,7 +48,7 @@ class ConverterPanel(tk.Frame):
         self._poll_id = self.after(100, self._poll_events)
         self.bind("<Destroy>", self._on_destroy, add="+")
 
-    def _label(self, master, text="", *, font=("Segoe UI", 10), fg=None, **kwargs):
+    def _label(self, master, text="", *, font=(UI_FONT, 10), fg=None, **kwargs):
         return tk.Label(master, text=text, font=font, bg=master.cget("bg"),
                         fg=fg or self.colors["navy"], **kwargs)
 
@@ -55,7 +56,7 @@ class ConverterPanel(tk.Frame):
         c = self.colors
         bg = c["primary"] if primary else c["sky_light"]
         fg = c["on_accent"] if primary else (c["danger"] if danger else c["navy"])
-        button = tk.Button(master, text=text, command=command, font=("Segoe UI Semibold", 10),
+        button = tk.Button(master, text=text, command=command, font=(UI_FONT_STRONG, 10),
                            bg=bg, fg=fg, activebackground=c["primary_hover"] if primary else c["panel_alt"],
                            activeforeground=fg, relief="flat", bd=0, highlightthickness=0,
                            padx=12 if compact else 18, pady=6 if compact else 8,
@@ -72,7 +73,7 @@ class ConverterPanel(tk.Frame):
         self.rowconfigure(1, weight=1)
         hero = tk.Frame(self, bg=c["bg"])
         hero.grid(row=0, column=0, sticky="ew", padx=20, pady=(10, 9))
-        self._label(hero, "Seu arquivo. Em outro formato.", font=("Segoe UI Semibold", 21)).pack(anchor="w")
+        self._label(hero, "Seu arquivo. Em outro formato.", font=(UI_FONT_STRONG, 21)).pack(anchor="w")
         self._label(hero, "Vídeo, GIF e áudio, convertidos no seu computador.", fg=c["muted"]).pack(anchor="w", pady=(3, 0))
 
         body = tk.Frame(self, bg=c["bg"])
@@ -87,13 +88,13 @@ class ConverterPanel(tk.Frame):
         files_card.rowconfigure(2, weight=1)
         title = tk.Frame(files_card, bg=c["white"])
         title.grid(row=0, column=0, sticky="ew", padx=17, pady=(15, 11))
-        self._label(title, "01", font=("Segoe UI Semibold", 10), fg=c["water_dark"]).pack(side="left")
-        self._label(title, "Arquivos locais", font=("Segoe UI Semibold", 13)).pack(side="left", padx=(10, 0))
+        self._label(title, "01", font=(UI_FONT_STRONG, 10), fg=c["water_dark"]).pack(side="left")
+        self._label(title, "Arquivos locais", font=(UI_FONT_STRONG, 13)).pack(side="left", padx=(10, 0))
         self.add_button = self._button(title, "+  Adicionar", self._choose_files, compact=True)
         self.add_button.pack(side="right")
         self._locked_widgets.append(self.add_button)
         self._label(files_card, "MP4, MKV, WebM, MOV, AVI, GIF e formatos de áudio.",
-                    fg=c["muted"], font=("Segoe UI", 9)).grid(row=1, column=0, sticky="w", padx=17, pady=(0, 11))
+                    fg=c["muted"], font=(UI_FONT, 9)).grid(row=1, column=0, sticky="w", padx=17, pady=(0, 11))
 
         queue_frame = tk.Frame(files_card, bg=c["panel"])
         queue_frame.grid(row=2, column=0, sticky="nsew", padx=17)
@@ -117,14 +118,14 @@ class ConverterPanel(tk.Frame):
         self.files_tree.bind("<Delete>", lambda _event: self._remove_selected())
         self.empty_state = tk.Frame(queue_frame, bg=c["panel"])
         self.empty_state.place(relx=0.48, rely=0.56, anchor="center")
-        self._label(self.empty_state, "↻", font=("Segoe UI", 30), fg=c["water_dark"]).pack()
-        self._label(self.empty_state, "Uma nova versão do seu arquivo", font=("Segoe UI Semibold", 11)).pack(pady=(2, 3))
+        self._label(self.empty_state, "↻", font=(UI_FONT, 30), fg=c["water_dark"]).pack()
+        self._label(self.empty_state, "Uma nova versão do seu arquivo", font=(UI_FONT_STRONG, 11)).pack(pady=(2, 3))
         self._label(self.empty_state, "Adicione um ou vários arquivos para começar.", fg=c["muted"],
-                    font=("Segoe UI", 9)).pack()
+                    font=(UI_FONT, 9)).pack()
 
         queue_actions = tk.Frame(files_card, bg=c["white"])
         queue_actions.grid(row=3, column=0, sticky="ew", padx=17, pady=(9, 11))
-        self._label(queue_actions, textvariable=self.count_var, font=("Segoe UI", 9), fg=c["muted"]).pack(side="left")
+        self._label(queue_actions, textvariable=self.count_var, font=(UI_FONT, 9), fg=c["muted"]).pack(side="left")
         self.clear_button = self._button(queue_actions, "Limpar", self._clear_files, compact=True)
         self.clear_button.pack(side="right")
         self.remove_button = self._button(queue_actions, "Remover", self._remove_selected, compact=True)
@@ -133,12 +134,12 @@ class ConverterPanel(tk.Frame):
 
         log_head = tk.Frame(files_card, bg=c["panel_alt"])
         log_head.grid(row=4, column=0, sticky="ew")
-        self._label(log_head, "ATIVIDADE", font=("Segoe UI Semibold", 8), fg=c["water_dark"]).pack(anchor="w", padx=17, pady=7)
+        self._label(log_head, "ATIVIDADE", font=(UI_FONT_STRONG, 8), fg=c["water_dark"]).pack(anchor="w", padx=17, pady=7)
         log_frame = tk.Frame(files_card, bg=c["panel"])
         log_frame.grid(row=5, column=0, sticky="ew")
         log_frame.columnconfigure(0, weight=1)
         self.log_text = tk.Text(log_frame, height=4, wrap="word", bg=c["panel"], fg=c["muted"],
-                                font=("Segoe UI", 9), relief="flat", bd=0, padx=17, pady=9,
+                                font=(UI_FONT, 9), relief="flat", bd=0, padx=17, pady=9,
                                 state="disabled", takefocus=False)
         self.log_text.grid(row=0, column=0, sticky="ew")
         log_scroll = ttk.Scrollbar(log_frame, orient="vertical", command=self.log_text.yview)
@@ -152,8 +153,8 @@ class ConverterPanel(tk.Frame):
         settings_card.rowconfigure(8, weight=1)
         title = tk.Frame(settings_card, bg=c["white"])
         title.grid(row=0, column=0, sticky="ew", padx=18, pady=(14, 10))
-        self._label(title, "02", font=("Segoe UI Semibold", 10), fg=c["water_dark"]).pack(side="left")
-        self._label(title, "Formato de saída", font=("Segoe UI Semibold", 13)).pack(side="left", padx=(10, 0))
+        self._label(title, "02", font=(UI_FONT_STRONG, 10), fg=c["water_dark"]).pack(side="left")
+        self._label(title, "Formato de saída", font=(UI_FONT_STRONG, 13)).pack(side="left", padx=(10, 0))
 
         mode_frame = tk.Frame(settings_card, bg=c["panel_alt"], padx=3, pady=3)
         mode_frame.grid(row=1, column=0, sticky="ew", padx=18, pady=(0, 12))
@@ -164,7 +165,7 @@ class ConverterPanel(tk.Frame):
                                     command=self._mode_changed, indicatoron=False, bd=0, relief="flat",
                                     offrelief="flat", overrelief="flat", bg=c["panel_alt"], fg=c["muted"],
                                     selectcolor=c["white"], activebackground=c["sky_light"],
-                                    activeforeground=c["water_dark"], font=("Segoe UI Semibold", 11),
+                                    activeforeground=c["water_dark"], font=(UI_FONT_STRONG, 11),
                                     cursor="hand2", padx=14, pady=5, highlightthickness=0)
             button.grid(row=0, column=column, sticky="ew")
             self.mode_buttons.append(button)
@@ -173,23 +174,23 @@ class ConverterPanel(tk.Frame):
         options = tk.Frame(settings_card, bg=c["white"])
         options.grid(row=2, column=0, sticky="ew", padx=18)
         options.columnconfigure((0, 1), weight=1)
-        self._label(options, "Converter para", fg=c["muted"], font=("Segoe UI", 9)).grid(row=0, column=0, sticky="w", pady=(0, 5))
-        self._label(options, "Qualidade", fg=c["muted"], font=("Segoe UI", 9)).grid(row=0, column=1, sticky="w", padx=(12, 0), pady=(0, 5))
+        self._label(options, "Converter para", fg=c["muted"], font=(UI_FONT, 9)).grid(row=0, column=0, sticky="w", pady=(0, 5))
+        self._label(options, "Qualidade", fg=c["muted"], font=(UI_FONT, 9)).grid(row=0, column=1, sticky="w", padx=(12, 0), pady=(0, 5))
         self.format_combo = ttk.Combobox(options, textvariable=self.format_var, values=self.VIDEO_FORMATS,
-                                        state="readonly", style="Aqua.TCombobox", font=("Segoe UI", 10), width=9)
+                                        state="readonly", style="Aqua.TCombobox", font=(UI_FONT, 10), width=9)
         self.format_combo.grid(row=1, column=0, sticky="ew")
         self.format_combo.bind("<<ComboboxSelected>>", lambda _event: self._format_changed())
         self.quality_combo = ttk.Combobox(options, textvariable=self.quality_var, values=tuple(self.QUALITIES),
-                                         state="readonly", style="Aqua.TCombobox", font=("Segoe UI", 10), width=15)
+                                         state="readonly", style="Aqua.TCombobox", font=(UI_FONT, 10), width=15)
         self.quality_combo.grid(row=1, column=1, sticky="ew", padx=(12, 0))
         self.format_hint = self._label(settings_card, "MP4 · vídeo H.264 + áudio AAC", fg=c["water_dark"],
-                                       font=("Segoe UI", 9), anchor="w")
+                                       font=(UI_FONT, 9), anchor="w")
         self.format_hint.grid(row=3, column=0, sticky="ew", padx=18, pady=(6, 6))
 
         self.copy_frame = tk.Frame(settings_card, bg=c["white"])
         self.copy_frame.grid(row=4, column=0, sticky="ew", padx=15, pady=(0, 8))
         self.copy_check = tk.Checkbutton(self.copy_frame, text="Copiar vídeo sem recodificar", variable=self.copy_var,
-                                        command=self._copy_changed, font=("Segoe UI", 10), bg=c["white"],
+                                        command=self._copy_changed, font=(UI_FONT, 10), bg=c["white"],
                                         fg=c["navy"], activebackground=c["white"], selectcolor=c["sky_light"],
                                         highlightthickness=0, bd=0, anchor="w", cursor="hand2")
         self.copy_check.pack(anchor="w")
@@ -198,13 +199,13 @@ class ConverterPanel(tk.Frame):
         output = tk.Frame(settings_card, bg=c["white"])
         output.grid(row=5, column=0, sticky="ew", padx=18, pady=(0, 8))
         output.columnconfigure(0, weight=1)
-        self._label(output, "Salvar em", fg=c["muted"], font=("Segoe UI", 9)).grid(row=0, column=0, sticky="w", pady=(0, 5))
+        self._label(output, "Salvar em", fg=c["muted"], font=(UI_FONT, 9)).grid(row=0, column=0, sticky="w", pady=(0, 5))
         path_row = tk.Frame(output, bg=c["white"])
         path_row.grid(row=1, column=0, sticky="ew")
         path_row.columnconfigure(0, weight=1)
         self.output_entry = tk.Entry(path_row, textvariable=self.output_var, state="readonly",
                                      readonlybackground=c["panel"], fg=c["navy"], relief="solid", bd=1,
-                                     font=("Segoe UI", 9), highlightthickness=0, width=20)
+                                     font=(UI_FONT, 9), highlightthickness=0, width=20)
         self.output_entry.grid(row=0, column=0, sticky="ew", ipady=7)
         self.browse_button = self._button(path_row, "Alterar", self._choose_output, compact=True)
         self.browse_button.grid(row=0, column=1, padx=(7, 0))
@@ -213,9 +214,9 @@ class ConverterPanel(tk.Frame):
         progress = tk.Frame(settings_card, bg=c["sky_light"], padx=12, pady=8)
         progress.grid(row=6, column=0, sticky="ew", padx=18, pady=(0, 9))
         progress.columnconfigure(0, weight=1)
-        self._label(progress, textvariable=self.status_var, font=("Segoe UI Semibold", 10),
+        self._label(progress, textvariable=self.status_var, font=(UI_FONT_STRONG, 10),
                     anchor="w", wraplength=285).grid(row=0, column=0, sticky="ew")
-        self._label(progress, textvariable=self.progress_label_var, font=("Segoe UI", 9),
+        self._label(progress, textvariable=self.progress_label_var, font=(UI_FONT, 9),
                     fg=c["water_dark"]).grid(row=1, column=1, padx=(9, 0), pady=(8, 0))
         self.progress_bar = ttk.Progressbar(progress, variable=self.progress_var, maximum=100,
                                             style="AquaConvert.Horizontal.TProgressbar")
@@ -238,10 +239,10 @@ class ConverterPanel(tk.Frame):
         c = self.colors
         style = ttk.Style(self)
         style.configure("AquaConvert.Treeview", background=c["panel"], fieldbackground=c["panel"],
-                        foreground=c["navy"], rowheight=34, font=("Segoe UI", 10), borderwidth=0,
+                        foreground=c["navy"], rowheight=34, font=(UI_FONT, 10), borderwidth=0,
                         bordercolor=c["line"], lightcolor=c["line"], darkcolor=c["line"])
         style.configure("AquaConvert.Treeview.Heading", background=c["panel_alt"], foreground=c["muted"],
-                        font=("Segoe UI Semibold", 9), relief="flat")
+                        font=(UI_FONT_STRONG, 9), relief="flat")
         style.map("AquaConvert.Treeview", background=[("selected", c["tree_selection"])],
                   foreground=[("selected", c["navy"])])
         style.configure("AquaConvert.Horizontal.TProgressbar", troughcolor=c["panel_alt"],
@@ -357,7 +358,7 @@ class ConverterPanel(tk.Frame):
         directory = Path(self.output_var.get())
         try:
             directory.mkdir(parents=True, exist_ok=True)
-            os.startfile(str(directory))
+            open_folder(str(directory))
         except OSError as exc:
             messagebox.showerror("Pasta de saída", f"Não foi possível abrir a pasta.\n\n{exc}", parent=self.winfo_toplevel())
 

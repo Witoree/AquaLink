@@ -45,7 +45,7 @@ def friendly_error(detail):
 
     if "failed to decrypt with dpapi" in lower:
         return (
-            "O Windows impediu a leitura da sessão desse navegador. Selecione um arquivo cookies.txt "
+            "O sistema impediu a leitura da sessão desse navegador. Selecione um arquivo cookies.txt "
             "exportado por você de uma sessão autorizada do navegador."
         )
 

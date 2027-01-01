@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from media_converter import CancelledError, ConversionError
 from video_compressor import MB, VIDEO_EXTENSIONS, compress_video
+from platform_support import UI_FONT, UI_FONT_STRONG, open_folder
 
 
 class CompressionPanel(tk.Frame):
@@ -40,16 +41,16 @@ class CompressionPanel(tk.Frame):
         shell = tk.Frame(self, bg=c["bg"], padx=18, pady=14)
         shell.pack(fill="both", expand=True)
         tk.Label(shell, text="Comprimir vídeos em lote", bg=c["bg"], fg=c["navy"],
-                 font=("Segoe UI Semibold", 20)).pack(anchor="w")
+                 font=(UI_FONT_STRONG, 20)).pack(anchor="w")
         tk.Label(shell, text="Escolha o tamanho máximo de cada MP4. Metas menores podem reduzir a resolução, os quadros e o áudio.",
-                 bg=c["bg"], fg=c["muted"], font=("Segoe UI", 10)).pack(anchor="w", pady=(3, 12))
+                 bg=c["bg"], fg=c["muted"], font=(UI_FONT, 10)).pack(anchor="w", pady=(3, 12))
 
         settings = tk.Frame(shell, bg=c["panel"], padx=14, pady=10, highlightthickness=1,
                             highlightbackground=c["line"])
         settings.pack(fill="x")
         settings.columnconfigure(1, weight=1)
         tk.Label(settings, text="Limite por vídeo", bg=c["panel"], fg=c["navy"],
-                 font=("Segoe UI Semibold", 10)).grid(row=0, column=0, sticky="w", padx=(0, 14))
+                 font=(UI_FONT_STRONG, 10)).grid(row=0, column=0, sticky="w", padx=(0, 14))
         self.slider = ttk.Scale(settings, from_=0, to=1, variable=self._slider_position,
                                 command=self._slide, takefocus=True, style="AquaCompression.Horizontal.TScale")
         self.slider.grid(row=0, column=1, sticky="ew", padx=(0, 12))
@@ -57,11 +58,11 @@ class CompressionPanel(tk.Frame):
         self.target_entry.grid(row=0, column=2)
         tk.Label(settings, text="MB", bg=c["panel"], fg=c["navy"]).grid(row=0, column=3, padx=(5, 0))
         tk.Label(settings, textvariable=self.range_text, bg=c["panel"], fg=c["muted"],
-                 font=("Segoe UI", 9)).grid(row=1, column=1, sticky="ew", padx=(0, 12), pady=(0, 6))
+                 font=(UI_FONT, 9)).grid(row=1, column=1, sticky="ew", padx=(0, 12), pady=(0, 6))
         for key, offset in (("Left", -1), ("Right", 1)):
             self.slider.bind(f"<{key}>", lambda event, increment=offset: self._step_slider(increment))
         tk.Label(settings, text="Pasta de saída", bg=c["panel"], fg=c["navy"],
-                 font=("Segoe UI Semibold", 10)).grid(row=2, column=0, sticky="w", padx=(0, 14))
+                 font=(UI_FONT_STRONG, 10)).grid(row=2, column=0, sticky="w", padx=(0, 14))
         self.output_entry = ttk.Entry(settings, textvariable=self.output)
         self.output_entry.grid(row=2, column=1, sticky="ew", padx=(0, 12))
         self.browse = ttk.Button(settings, text="Escolher…", command=self._choose_output)
@@ -97,20 +98,20 @@ class CompressionPanel(tk.Frame):
         self.tree.bind("<<TreeviewSelect>>", self._select_details)
 
         details = tk.Label(shell, textvariable=self.detail, bg=c["bg"], fg=c["muted"],
-                           justify="left", anchor="w", height=2, font=("Segoe UI", 9))
+                           justify="left", anchor="w", height=2, font=(UI_FONT, 9))
         details.pack(fill="x", pady=(4, 0))
         details.bind("<Configure>", lambda event: details.configure(wraplength=event.width - 10))
         bottom = tk.Frame(shell, bg=c["bg"])
         bottom.pack(fill="x")
         bottom.columnconfigure(0, weight=1)
         tk.Label(bottom, textvariable=self.status, bg=c["bg"], fg=c["navy"],
-                 font=("Segoe UI", 10)).grid(row=0, column=0, sticky="w")
+                 font=(UI_FONT, 10)).grid(row=0, column=0, sticky="w")
         self.progress = ttk.Progressbar(bottom, maximum=100, style="Aqua.Horizontal.TProgressbar")
         self.progress.grid(row=1, column=0, sticky="ew", padx=(0, 14), pady=(5, 0))
         self.start_button = tk.Button(bottom, text="Comprimir em lote", command=self.start,
                                       bg=c["primary"], fg=c["on_accent"], activebackground=c["primary_hover"],
                                       activeforeground=c["on_accent"], disabledforeground=c["disabled"],
-                                      bd=0, padx=15, pady=8, font=("Segoe UI Semibold", 10))
+                                      bd=0, padx=15, pady=8, font=(UI_FONT_STRONG, 10))
         self.start_button.grid(row=0, column=1, rowspan=2, padx=(0, 8))
         self.stop_button = ttk.Button(bottom, text="Parar", command=self.stop)
         self.stop_button.grid(row=0, column=2, rowspan=2)
@@ -120,9 +121,9 @@ class CompressionPanel(tk.Frame):
         c = self.colors
         style = ttk.Style(self)
         style.configure("AquaCompression.Treeview", background=c["panel"], fieldbackground=c["panel"],
-                        foreground=c["navy"], rowheight=31, borderwidth=0, font=("Segoe UI", 10))
+                        foreground=c["navy"], rowheight=31, borderwidth=0, font=(UI_FONT, 10))
         style.configure("AquaCompression.Treeview.Heading", background=c["panel_alt"],
-                        foreground=c["muted"], font=("Segoe UI Semibold", 9), relief="flat")
+                        foreground=c["muted"], font=(UI_FONT_STRONG, 9), relief="flat")
         style.map("AquaCompression.Treeview", background=[("selected", c["tree_selection"])],
                   foreground=[("selected", c["navy"])])
         style.configure("AquaCompression.Horizontal.TScale", background=c["panel"], troughcolor=c["panel_alt"],
@@ -188,7 +189,7 @@ class CompressionPanel(tk.Frame):
                 raise OSError("Escolha a pasta de saída.")
             folder = Path(self.output.get().strip()).expanduser()
             folder.mkdir(parents=True, exist_ok=True)
-            os.startfile(folder)
+            open_folder(folder)
         except OSError as error:
             messagebox.showerror("Pasta de saída", str(error), parent=self)
 

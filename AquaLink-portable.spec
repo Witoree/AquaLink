@@ -5,7 +5,7 @@ from pathlib import Path
 
 source = Path(SPECPATH).resolve()
 tools = Path(os.environ.get("AQUALINK_TOOLS", source / "bin")).resolve()
-bundle_name = os.environ.get("AQUALINK_BUNDLE_NAME", "AquaLink-7.0.0")
+bundle_name = os.environ.get("AQUALINK_BUNDLE_NAME", "AquaLink-7.1.0")
 tool_names = ("yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "node.exe")
 for name in tool_names:
     if not (tools / name).is_file():

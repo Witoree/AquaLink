@@ -12,6 +12,7 @@ from PIL import ImageTk
 from gif_creator import (IMAGE_EXTENSIONS, MAX_IMAGES, GifSettings, create_gif,
                          effective_delay, frame_order, natural_key, thumbnail)
 from media_converter import CancelledError
+from platform_support import UI_FONT, UI_FONT_STRONG, bind_mouse_wheel, open_folder, wheel_direction
 
 
 class OrderedImagePicker(tk.Toplevel):
@@ -34,7 +35,7 @@ class OrderedImagePicker(tk.Toplevel):
         tk.Label(bar, textvariable=self.folder_var, anchor="w", bg=colors["bg"], fg=colors["navy"],
                  wraplength=490).pack(side="left", fill="x", expand=True)
         tk.Label(self, text="Clique nas fotos na ordem desejada. Clique novamente para tirar da seleção.\nShift + clique inclui um intervalo, de cima para baixo; você pode reordenar depois.",
-                 justify="left", bg=colors["bg"], fg=colors["muted"], font=("Segoe UI", 10)).pack(anchor="w", padx=16, pady=(0, 12))
+                 justify="left", bg=colors["bg"], fg=colors["muted"], font=(UI_FONT, 10)).pack(anchor="w", padx=16, pady=(0, 12))
         body = tk.Frame(self, bg=colors["bg"])
         body.pack(fill="both", expand=True, padx=16)
         body.columnconfigure(0, weight=1)
@@ -168,11 +169,11 @@ class GifPanel(tk.Frame):
         self.bind("<Destroy>", self._on_destroy, add="+")
 
     def _label(self, parent, text="", **kwargs):
-        return tk.Label(parent, text=text, bg=parent.cget("bg"), fg=self.colors["navy"], font=("Segoe UI", 10), **kwargs)
+        return tk.Label(parent, text=text, bg=parent.cget("bg"), fg=self.colors["navy"], font=(UI_FONT, 10), **kwargs)
 
     def _button(self, parent, text, command, primary=False):
         c = self.colors
-        return tk.Button(parent, text=text, command=command, font=("Segoe UI Semibold", 10),
+        return tk.Button(parent, text=text, command=command, font=(UI_FONT_STRONG, 10),
                          bg=c["primary"] if primary else c["sky_light"], fg=c["on_accent"] if primary else c["navy"],
                          activebackground=c["primary_hover"] if primary else c["panel_alt"],
                          activeforeground=c["on_accent"] if primary else c["navy"], relief="flat", bd=0,
@@ -185,7 +186,7 @@ class GifPanel(tk.Frame):
         hero = tk.Frame(self, bg=c["bg"])
         hero.grid(row=0, column=0, sticky="ew", padx=20, pady=(10, 9))
         title = self._label(hero, "Suas fotos. Um GIF.")
-        title.configure(font=("Segoe UI Semibold", 21))
+        title.configure(font=(UI_FONT_STRONG, 21))
         title.pack(anchor="w")
         self._label(hero, "Escolha a sequência, ajuste o ritmo e dê movimento às imagens.").pack(anchor="w", pady=(3, 0))
         body = tk.Frame(self, bg=c["bg"])
@@ -204,7 +205,7 @@ class GifPanel(tk.Frame):
         add.pack(side="right")
         self._locked.append(add)
         hint = self._label(left, "A ordem dos cliques vira a ordem do GIF.\nArraste as linhas ou use ↑ / ↓ para ajustar a sequência.", justify="left")
-        hint.configure(fg=c["muted"], font=("Segoe UI", 9))
+        hint.configure(fg=c["muted"], font=(UI_FONT, 9))
         hint.grid(row=1, column=0, sticky="w", padx=14, pady=(0, 10))
         queue_frame = tk.Frame(left, bg=c["panel"])
         queue_frame.grid(row=2, column=0, sticky="nsew", padx=14)
@@ -233,9 +234,9 @@ class GifPanel(tk.Frame):
             self._locked.append(button)
         self._label(left, textvariable=self.count_var).grid(row=4, column=0, sticky="w", padx=14, pady=(0, 8))
         note = self._label(left, "JPG · PNG · WebP · BMP · TIFF · GIF\nArquivos animados contribuem com a primeira imagem.", justify="left")
-        note.configure(fg=c["muted"], font=("Segoe UI", 9))
+        note.configure(fg=c["muted"], font=(UI_FONT, 9))
         note.grid(row=5, column=0, sticky="w", padx=14, pady=(0, 10))
-        self.activity = tk.Text(left, height=3, state="disabled", wrap="word", font=("Segoe UI", 9),
+        self.activity = tk.Text(left, height=3, state="disabled", wrap="word", font=(UI_FONT, 9),
                                 bg=c["panel"], fg=c["muted"], bd=0, padx=14, pady=9)
         self.activity.grid(row=6, column=0, sticky="ew")
         right_outer = tk.Frame(body, bg=c["white"], highlightthickness=1, highlightbackground=c["line"])
@@ -258,20 +259,20 @@ class GifPanel(tk.Frame):
         settings_canvas.bind("<Configure>", lambda event: settings_canvas.itemconfigure(settings_window, width=event.width))
         # Keep wheel handling local to the settings; never install global bindings.
         def scroll_settings(event):
-            settings_canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+            settings_canvas.yview_scroll(wheel_direction(event), "units")
             return "break"
-        settings_canvas.bind("<MouseWheel>", scroll_settings)
+        bind_mouse_wheel(settings_canvas, scroll_settings)
         right.columnconfigure(0, weight=1)
         self._label(right, "02   Ajustes do GIF").grid(row=0, column=0, sticky="w", padx=18, pady=(14, 10))
         timing = tk.Frame(right, bg=c["white"])
         timing.grid(row=1, column=0, sticky="ew", padx=18, pady=(0, 5))
         self._label(timing, "Tempo por foto (ms)").pack(side="left")
         self.delay_spin = tk.Spinbox(timing, from_=20, to=10000, increment=10, textvariable=self.delay_var,
-                                     width=8, bg=c["panel"], fg=c["navy"], font=("Segoe UI", 10))
+                                     width=8, bg=c["panel"], fg=c["navy"], font=(UI_FONT, 10))
         self.delay_spin.pack(side="right")
         self._locked.append(self.delay_spin)
         timing_hint = self._label(right, "Menor = mais rápido · maior = mais lento")
-        timing_hint.configure(fg=c["muted"], font=("Segoe UI", 9))
+        timing_hint.configure(fg=c["muted"], font=(UI_FONT, 9))
         timing_hint.grid(row=2, column=0, sticky="w", padx=18, pady=(0, 8))
         options = tk.Frame(right, bg=c["white"])
         options.grid(row=3, column=0, sticky="ew", padx=18)
@@ -288,24 +289,24 @@ class GifPanel(tk.Frame):
         toggles.grid(row=4, column=0, sticky="ew", padx=15, pady=(7, 4))
         for text, variable in (("Repetir continuamente", self.loop_var), ("Ida e volta (1 → 2 → 3 → 2)", self.ping_var)):
             checkbox = tk.Checkbutton(toggles, text=text, variable=variable, bg=c["white"], fg=c["navy"],
-                                      activebackground=c["white"], selectcolor=c["sky_light"], highlightthickness=0, font=("Segoe UI", 10), anchor="w")
+                                      activebackground=c["white"], selectcolor=c["sky_light"], highlightthickness=0, font=(UI_FONT, 10), anchor="w")
             checkbox.pack(anchor="w")
             self._locked.append(checkbox)
         summary = self._label(right, textvariable=self.summary_var, anchor="w")
-        summary.configure(fg=c["water_dark"], font=("Segoe UI", 9), wraplength=320)
+        summary.configure(fg=c["water_dark"], font=(UI_FONT, 9), wraplength=320)
         summary.grid(row=5, column=0, sticky="ew", padx=18, pady=(0, 8))
         names = tk.Frame(right, bg=c["white"])
         names.grid(row=6, column=0, sticky="ew", padx=18, pady=(0, 8))
         names.columnconfigure(0, weight=1)
         self._label(names, "Nome do GIF").grid(row=0, column=0, sticky="w")
-        entry = tk.Entry(names, textvariable=self.name_var, bg=c["panel"], fg=c["navy"], relief="solid", bd=1, font=("Segoe UI", 10))
+        entry = tk.Entry(names, textvariable=self.name_var, bg=c["panel"], fg=c["navy"], relief="solid", bd=1, font=(UI_FONT, 10))
         entry.grid(row=1, column=0, sticky="ew", ipady=5, pady=(4, 6))
         self._locked.append(entry)
         output = tk.Frame(names, bg=c["white"])
         output.grid(row=2, column=0, sticky="ew")
         output.columnconfigure(0, weight=1)
         self._label(output, "Salvar em").grid(row=0, column=0, sticky="w")
-        path_entry = tk.Entry(output, textvariable=self.output_var, state="readonly", readonlybackground=c["panel"], fg=c["navy"], font=("Segoe UI", 9), width=20)
+        path_entry = tk.Entry(output, textvariable=self.output_var, state="readonly", readonlybackground=c["panel"], fg=c["navy"], font=(UI_FONT, 9), width=20)
         path_entry.grid(row=1, column=0, sticky="ew", ipady=5, pady=(4, 0))
         browse = self._button(output, "Alterar", self._choose_output)
         browse.grid(row=1, column=1, padx=(7, 0), pady=(4, 0))
@@ -327,7 +328,7 @@ class GifPanel(tk.Frame):
         self._settings_canvas = settings_canvas
         # Child controls may receive wheel events directly, so bind them locally.
         def bind_settings_wheel(widget):
-            widget.bind("<MouseWheel>", scroll_settings, add="+")
+            bind_mouse_wheel(widget, scroll_settings)
             for child in widget.winfo_children():
                 bind_settings_wheel(child)
         bind_settings_wheel(right)
@@ -335,8 +336,8 @@ class GifPanel(tk.Frame):
     def configure_styles(self):
         c, style = self.colors, ttk.Style(self)
         for name, height in (("AquaGif.Treeview", 60), ("AquaGifPicker.Treeview", 30)):
-            style.configure(name, background=c["panel"], fieldbackground=c["panel"], foreground=c["navy"], rowheight=height, font=("Segoe UI", 10), borderwidth=0)
-            style.configure(name + ".Heading", background=c["panel_alt"], foreground=c["muted"], font=("Segoe UI Semibold", 9), relief="flat")
+            style.configure(name, background=c["panel"], fieldbackground=c["panel"], foreground=c["navy"], rowheight=height, font=(UI_FONT, 10), borderwidth=0)
+            style.configure(name + ".Heading", background=c["panel_alt"], foreground=c["muted"], font=(UI_FONT_STRONG, 9), relief="flat")
             style.map(name, background=[("selected", c["tree_selection"])], foreground=[("selected", c["navy"])])
         style.configure("AquaGif.Horizontal.TProgressbar", troughcolor=c["panel_alt"], background=c["lime"], bordercolor=c["panel_alt"], thickness=9)
 
@@ -464,7 +465,7 @@ class GifPanel(tk.Frame):
         try:
             directory = Path(self.output_var.get())
             directory.mkdir(parents=True, exist_ok=True)
-            os.startfile(str(directory))
+            open_folder(str(directory))
         except OSError as exc:
             messagebox.showerror("Pasta de saída", str(exc), parent=self.winfo_toplevel())
 

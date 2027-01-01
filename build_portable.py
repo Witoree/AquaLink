@@ -18,7 +18,7 @@ import uuid
 import zipfile
 
 SOURCE = Path(__file__).resolve().parent
-VERSION = "7.0.0"
+VERSION = "7.1.0"
 
 
 def digest(path):
