@@ -93,15 +93,15 @@ def run(app_module, folder, headless=False):
         assert Path(app_module.bundled_path('aqualink.ico')).is_file(), 'Icon missing'
         assert ui.session_choice.get() == 'Sem sessão', 'Unexpected authentication default'
         assert len(ui.notebook.tabs()) == 4, 'Expected four media tabs'
-        assert ui.gif_creator.winfo_exists(), 'GIF controls missing'
-        assert ui.notebook.tab(ui.compressor, 'text') == 'Comprimir vídeos', 'Compression tab missing'
+        assert ui.gif_creator.page.winfo_exists(), 'GIF controls missing'
+        assert ui.notebook.tab(ui.compressor.page, 'text') == 'Comprimir vídeos', 'Compression tab missing'
         for theme in ('dark', 'light'):
             ui.set_theme(theme, persist=False)
             root.update_idletasks()
-        for width, height in (() if headless else ((1180, 840), (1040, 760))):
+        for width, height in (() if headless else ((1180, 840), root.minsize())):
             root.geometry(f'{width}x{height}')
             root.update_idletasks()
-            for widget in (ui.session_box, ui.session_file_btn, ui.download_btn, ui.log_box):
+            for widget in (ui.session_box, ui.download_btn, ui.bar.entry, ui.url_text):
                 assert widget.winfo_width() > 20, 'Collapsed control'
                 assert widget.winfo_height() > 12, 'Collapsed control'
         if headless:

@@ -25,7 +25,7 @@ def apply_window_chrome(root, palette, dark=False):
         attribute(33, 2)  # Rounded native corners when supported by Windows.
         attribute(34, color(palette["line"]))
         attribute(35, color(palette["bg"]))
-        attribute(36, color(palette["navy"]))
+        attribute(36, color(palette["text"]))
     except (AttributeError, OSError, RuntimeError):
         # Older Windows versions keep their normal, fully functional caption.
         pass

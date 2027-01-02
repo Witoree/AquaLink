@@ -110,11 +110,14 @@ def friendly_error(detail):
     )):
         return (
             "O motor não conseguiu processar a verificação JavaScript do site. "
-            "Atualize o motor do AquaLink e confira se o runtime JavaScript está disponível."
+            "Clique em Atualizar motor e tente de novo."
         )
 
+    if re.search(r"http error (?:404|410)\b", lower):
+        return "Página não encontrada. Confira o link."
+
     if "unsupported url" in lower:
-        return "Este link ainda não é suportado pelo motor atual."
+        return "Este site não é reconhecido. Tente Atualizar motor."
 
     if authentication_required:
         return (

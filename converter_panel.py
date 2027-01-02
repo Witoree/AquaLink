@@ -1,267 +1,91 @@
-"""The local media conversion workspace for AquaLink."""
+"""The local media conversion tab."""
 
 import os
 import queue
 import threading
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog
 
+from aqua_ui import SMALL, ActionBar, ActivityLog, plural
 from media_converter import (AUDIO_FORMATS, VIDEO_FORMATS, CancelledError,
                              ConversionSettings, convert_file)
-from platform_support import UI_FONT, UI_FONT_STRONG, open_folder
 
 
-class ConverterPanel(tk.Frame):
-    """A self-contained conversion view. Worker threads only publish queue events."""
+class ConverterPanel:
+    """Worker threads only publish queue events; Tk stays on the UI thread."""
 
     VIDEO_FORMATS = tuple(fmt.upper() for fmt in VIDEO_FORMATS)
     AUDIO_FORMATS = tuple(fmt.upper() for fmt in AUDIO_FORMATS)
     QUALITIES = {"Alta qualidade": "high", "Equilíbrio": "balanced", "Arquivo menor": "small"}
+    CODECS = {"MP4": "Vídeo H.264 e áudio AAC", "MKV": "Vídeo H.264 e áudio AAC", "MOV": "Vídeo H.264 e áudio AAC",
+              "WEBM": "Vídeo VP9 e áudio Opus", "AVI": "Vídeo MPEG-4 e áudio MP3",
+              "GIF": "Sem áudio. A qualidade define tamanho e quadros.", "M4A": "AAC", "MP3": "MP3",
+              "WAV": "Sem compressão", "FLAC": "Compressão sem perdas", "AAC": "AAC em arquivo ADTS", "OGG": "Vorbis",
+              "OPUS": "Opus, 48 kHz", "AIFF": "Sem compressão", "WMA": "Windows Media Audio, 44,1 kHz"}
 
-    def __init__(self, master, ffmpeg_path, ffprobe_path, colors, on_busy=None, **kwargs):
-        super().__init__(master, bg=colors["bg"], **kwargs)
-        self.colors = colors
-        self.ffmpeg_path = ffmpeg_path
-        self.ffprobe_path = ffprobe_path
-        self.on_busy = on_busy
-        self.is_running = False
-        self._cancel = threading.Event()
-        self._events = queue.Queue()
-        self._items = {}
-        self._next_id = 0
-        self._worker = None
-        self._poll_id = None
-        self._locked_widgets = []
+    def __init__(self, notebook, kit, ffmpeg_path, ffprobe_path, on_busy):
+        self.kit, self.on_busy = kit, on_busy
+        self.ffmpeg_path, self.ffprobe_path = ffmpeg_path, ffprobe_path
+        self.is_running, self.problem = False, ""
+        self._cancel, self._events = threading.Event(), queue.Queue()
+        self._items, self._next_id = {}, 0
         self._total = 0
-        self._completed = 0
         self.mode_var = tk.StringVar(value="video")
         self.format_var = tk.StringVar(value="MP4")
         self.quality_var = tk.StringVar(value="Alta qualidade")
         self.copy_var = tk.BooleanVar(value=False)
-        self.output_var = tk.StringVar(value=str(Path.home() / "Downloads" / "AquaLink Convertidos"))
-        self.count_var = tk.StringVar(value="Nenhum arquivo na fila")
-        self.status_var = tk.StringVar(value="Pronto para converter")
-        self.progress_var = tk.DoubleVar(value=0)
-        self.progress_label_var = tk.StringVar(value="0%")
+        self.page = kit.page(notebook, "Converter arquivos")
         self._build()
-        self._poll_id = self.after(100, self._poll_events)
-        self.bind("<Destroy>", self._on_destroy, add="+")
-
-    def _label(self, master, text="", *, font=(UI_FONT, 10), fg=None, **kwargs):
-        return tk.Label(master, text=text, font=font, bg=master.cget("bg"),
-                        fg=fg or self.colors["navy"], **kwargs)
-
-    def _button(self, master, text, command, *, primary=False, danger=False, compact=False):
-        c = self.colors
-        bg = c["primary"] if primary else c["sky_light"]
-        fg = c["on_accent"] if primary else (c["danger"] if danger else c["navy"])
-        button = tk.Button(master, text=text, command=command, font=(UI_FONT_STRONG, 10),
-                           bg=bg, fg=fg, activebackground=c["primary_hover"] if primary else c["panel_alt"],
-                           activeforeground=fg, relief="flat", bd=0, highlightthickness=0,
-                           padx=12 if compact else 18, pady=6 if compact else 8,
-                           cursor="hand2", disabledforeground=c["disabled"])
-        return button
-
-    def _card(self, master):
-        return tk.Frame(master, bg=self.colors["white"], highlightthickness=1,
-                        highlightbackground=self.colors["line"], bd=0)
+        self.page.after(100, self._poll_events)
 
     def _build(self):
-        c = self.colors
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(1, weight=1)
-        hero = tk.Frame(self, bg=c["bg"])
-        hero.grid(row=0, column=0, sticky="ew", padx=20, pady=(10, 9))
-        self._label(hero, "Seu arquivo. Em outro formato.", font=(UI_FONT_STRONG, 21)).pack(anchor="w")
-        self._label(hero, "Vídeo, GIF e áudio, convertidos no seu computador.", fg=c["muted"]).pack(anchor="w", pady=(3, 0))
-
-        body = tk.Frame(self, bg=c["bg"])
-        body.grid(row=1, column=0, sticky="nsew", padx=20, pady=(0, 16))
-        body.columnconfigure(0, weight=3, minsize=430)
-        body.columnconfigure(1, weight=2, minsize=365)
-        body.rowconfigure(0, weight=1)
-
-        files_card = self._card(body)
-        files_card.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
-        files_card.columnconfigure(0, weight=1)
-        files_card.rowconfigure(2, weight=1)
-        title = tk.Frame(files_card, bg=c["white"])
-        title.grid(row=0, column=0, sticky="ew", padx=17, pady=(15, 11))
-        self._label(title, "01", font=(UI_FONT_STRONG, 10), fg=c["water_dark"]).pack(side="left")
-        self._label(title, "Arquivos locais", font=(UI_FONT_STRONG, 13)).pack(side="left", padx=(10, 0))
-        self.add_button = self._button(title, "+  Adicionar", self._choose_files, compact=True)
+        kit, gap = self.kit, self.kit.px(8)
+        task = kit.task_panel(self.page, "Arquivos")
+        self.add_button = kit.button(task.head, "Adicionar…", self._choose_files)
         self.add_button.pack(side="right")
-        self._locked_widgets.append(self.add_button)
-        self._label(files_card, "MP4, MKV, WebM, MOV, AVI, GIF e formatos de áudio.",
-                    fg=c["muted"], font=(UI_FONT, 9)).grid(row=1, column=0, sticky="w", padx=17, pady=(0, 11))
-
-        queue_frame = tk.Frame(files_card, bg=c["panel"])
-        queue_frame.grid(row=2, column=0, sticky="nsew", padx=17)
-        queue_frame.columnconfigure(0, weight=1)
-        queue_frame.rowconfigure(0, weight=1)
-        self.configure_styles()
-        self.files_tree = ttk.Treeview(queue_frame, columns=("file", "type", "status"), show="headings",
-                                       height=5, selectmode="extended", style="AquaConvert.Treeview")
-        self.files_tree.heading("file", text="ARQUIVO", anchor="w")
-        self.files_tree.heading("type", text="TIPO", anchor="w")
-        self.files_tree.heading("status", text="STATUS", anchor="w")
-        self.files_tree.column("file", width=230, minwidth=125, stretch=True)
-        self.files_tree.column("type", width=58, minwidth=48, stretch=False)
-        self.files_tree.column("status", width=116, minwidth=100, stretch=False)
-        self.files_tree.grid(row=0, column=0, sticky="nsew")
-        scroll = ttk.Scrollbar(queue_frame, orient="vertical", command=self.files_tree.yview)
-        scroll.grid(row=0, column=1, sticky="ns")
-        self.files_tree.configure(yscrollcommand=scroll.set)
-        self.files_tree.tag_configure("done", foreground=c["success"])
-        self.files_tree.tag_configure("error", foreground=c["danger"])
+        self.files_tree = kit.table(task, (("file", "Arquivo", 260, True), ("type", "Tipo", 60, False),
+                                          ("status", "Situação", 120, False)),
+                                   "Adicione vídeos ou áudios para converter.", show="headings", height=5, selectmode="extended")
+        self.files_tree.holder.grid(row=1, column=0, sticky="nsew")
         self.files_tree.bind("<Delete>", lambda _event: self._remove_selected())
-        self.empty_state = tk.Frame(queue_frame, bg=c["panel"])
-        self.empty_state.place(relx=0.48, rely=0.56, anchor="center")
-        self._label(self.empty_state, "↻", font=(UI_FONT, 30), fg=c["water_dark"]).pack()
-        self._label(self.empty_state, "Uma nova versão do seu arquivo", font=(UI_FONT_STRONG, 11)).pack(pady=(2, 3))
-        self._label(self.empty_state, "Adicione um ou vários arquivos para começar.", fg=c["muted"],
-                    font=(UI_FONT, 9)).pack()
+        self.files_tree.bind("<<TreeviewSelect>>", lambda _event: self._refresh())
+        tools = kit.frame(task)
+        tools.grid(row=2, column=0, sticky="ew", pady=(gap, 0))
+        self.remove_button = kit.button(tools, "Remover", self._remove_selected)
+        self.remove_button.pack(side="left")
+        self.clear_button = kit.button(tools, "Limpar", self._clear_files)
+        self.clear_button.pack(side="left", padx=(gap, 0))
+        self.log = ActivityLog(kit, task, 3)
 
-        queue_actions = tk.Frame(files_card, bg=c["white"])
-        queue_actions.grid(row=3, column=0, sticky="ew", padx=17, pady=(9, 11))
-        self._label(queue_actions, textvariable=self.count_var, font=(UI_FONT, 9), fg=c["muted"]).pack(side="left")
-        self.clear_button = self._button(queue_actions, "Limpar", self._clear_files, compact=True)
-        self.clear_button.pack(side="right")
-        self.remove_button = self._button(queue_actions, "Remover", self._remove_selected, compact=True)
-        self.remove_button.pack(side="right", padx=(0, 6))
-        self._locked_widgets.extend((self.clear_button, self.remove_button))
+        options = kit.options_panel(self.page, "Formato")
+        modes = kit.frame(options)
+        modes.grid(row=1, column=0, sticky="w", pady=(0, kit.px(10)))
+        self.mode_buttons = [kit.radio(modes, text, self.mode_var, value, self._mode_changed)
+                             for text, value in (("Vídeo", "video"), ("Áudio", "audio"))]
+        for button in self.mode_buttons:
+            button.pack(side="left", padx=(0, kit.px(18)))
+        self.format_combo = kit.field(options, 2, "Converter para", kit.combo(options, self.format_var, self.VIDEO_FORMATS))
+        self.format_combo.bind("<<ComboboxSelected>>", lambda _event: self._format_changed(), add="+")
+        self.format_hint = kit.wrapped(options, fg="muted", font=SMALL)
+        self.format_hint.grid(row=4, column=0, sticky="ew", pady=(0, kit.px(12)))
+        self.quality_combo = kit.field(options, 5, "Qualidade", kit.combo(options, self.quality_var, tuple(self.QUALITIES)))
+        self.copy_check = kit.check(options, "Copiar vídeo sem recodificar", self.copy_var, self._format_changed)
+        self.copy_check.grid(row=7, column=0, sticky="w")
 
-        log_head = tk.Frame(files_card, bg=c["panel_alt"])
-        log_head.grid(row=4, column=0, sticky="ew")
-        self._label(log_head, "ATIVIDADE", font=(UI_FONT_STRONG, 8), fg=c["water_dark"]).pack(anchor="w", padx=17, pady=7)
-        log_frame = tk.Frame(files_card, bg=c["panel"])
-        log_frame.grid(row=5, column=0, sticky="ew")
-        log_frame.columnconfigure(0, weight=1)
-        self.log_text = tk.Text(log_frame, height=4, wrap="word", bg=c["panel"], fg=c["muted"],
-                                font=(UI_FONT, 9), relief="flat", bd=0, padx=17, pady=9,
-                                state="disabled", takefocus=False)
-        self.log_text.grid(row=0, column=0, sticky="ew")
-        log_scroll = ttk.Scrollbar(log_frame, orient="vertical", command=self.log_text.yview)
-        log_scroll.grid(row=0, column=1, sticky="ns")
-        self.log_text.configure(yscrollcommand=log_scroll.set)
-        self._append_log("Seus arquivos originais são preservados. Os convertidos ficam na pasta de saída.")
-
-        settings_card = self._card(body)
-        settings_card.grid(row=0, column=1, sticky="nsew")
-        settings_card.columnconfigure(0, weight=1)
-        settings_card.rowconfigure(8, weight=1)
-        title = tk.Frame(settings_card, bg=c["white"])
-        title.grid(row=0, column=0, sticky="ew", padx=18, pady=(14, 10))
-        self._label(title, "02", font=(UI_FONT_STRONG, 10), fg=c["water_dark"]).pack(side="left")
-        self._label(title, "Formato de saída", font=(UI_FONT_STRONG, 13)).pack(side="left", padx=(10, 0))
-
-        mode_frame = tk.Frame(settings_card, bg=c["panel_alt"], padx=3, pady=3)
-        mode_frame.grid(row=1, column=0, sticky="ew", padx=18, pady=(0, 12))
-        mode_frame.columnconfigure((0, 1), weight=1)
-        self.mode_buttons = []
-        for column, (name, value) in enumerate((("Vídeo", "video"), ("Áudio", "audio"))):
-            button = tk.Radiobutton(mode_frame, text=name, value=value, variable=self.mode_var,
-                                    command=self._mode_changed, indicatoron=False, bd=0, relief="flat",
-                                    offrelief="flat", overrelief="flat", bg=c["panel_alt"], fg=c["muted"],
-                                    selectcolor=c["white"], activebackground=c["sky_light"],
-                                    activeforeground=c["water_dark"], font=(UI_FONT_STRONG, 11),
-                                    cursor="hand2", padx=14, pady=5, highlightthickness=0)
-            button.grid(row=0, column=column, sticky="ew")
-            self.mode_buttons.append(button)
-        self._locked_widgets.extend(self.mode_buttons)
-
-        options = tk.Frame(settings_card, bg=c["white"])
-        options.grid(row=2, column=0, sticky="ew", padx=18)
-        options.columnconfigure((0, 1), weight=1)
-        self._label(options, "Converter para", fg=c["muted"], font=(UI_FONT, 9)).grid(row=0, column=0, sticky="w", pady=(0, 5))
-        self._label(options, "Qualidade", fg=c["muted"], font=(UI_FONT, 9)).grid(row=0, column=1, sticky="w", padx=(12, 0), pady=(0, 5))
-        self.format_combo = ttk.Combobox(options, textvariable=self.format_var, values=self.VIDEO_FORMATS,
-                                        state="readonly", style="Aqua.TCombobox", font=(UI_FONT, 10), width=9)
-        self.format_combo.grid(row=1, column=0, sticky="ew")
-        self.format_combo.bind("<<ComboboxSelected>>", lambda _event: self._format_changed())
-        self.quality_combo = ttk.Combobox(options, textvariable=self.quality_var, values=tuple(self.QUALITIES),
-                                         state="readonly", style="Aqua.TCombobox", font=(UI_FONT, 10), width=15)
-        self.quality_combo.grid(row=1, column=1, sticky="ew", padx=(12, 0))
-        self.format_hint = self._label(settings_card, "MP4 · vídeo H.264 + áudio AAC", fg=c["water_dark"],
-                                       font=(UI_FONT, 9), anchor="w")
-        self.format_hint.grid(row=3, column=0, sticky="ew", padx=18, pady=(6, 6))
-
-        self.copy_frame = tk.Frame(settings_card, bg=c["white"])
-        self.copy_frame.grid(row=4, column=0, sticky="ew", padx=15, pady=(0, 8))
-        self.copy_check = tk.Checkbutton(self.copy_frame, text="Copiar vídeo sem recodificar", variable=self.copy_var,
-                                        command=self._copy_changed, font=(UI_FONT, 10), bg=c["white"],
-                                        fg=c["navy"], activebackground=c["white"], selectcolor=c["sky_light"],
-                                        highlightthickness=0, bd=0, anchor="w", cursor="hand2")
-        self.copy_check.pack(anchor="w")
-        self._locked_widgets.append(self.copy_check)
-
-        output = tk.Frame(settings_card, bg=c["white"])
-        output.grid(row=5, column=0, sticky="ew", padx=18, pady=(0, 8))
-        output.columnconfigure(0, weight=1)
-        self._label(output, "Salvar em", fg=c["muted"], font=(UI_FONT, 9)).grid(row=0, column=0, sticky="w", pady=(0, 5))
-        path_row = tk.Frame(output, bg=c["white"])
-        path_row.grid(row=1, column=0, sticky="ew")
-        path_row.columnconfigure(0, weight=1)
-        self.output_entry = tk.Entry(path_row, textvariable=self.output_var, state="readonly",
-                                     readonlybackground=c["panel"], fg=c["navy"], relief="solid", bd=1,
-                                     font=(UI_FONT, 9), highlightthickness=0, width=20)
-        self.output_entry.grid(row=0, column=0, sticky="ew", ipady=7)
-        self.browse_button = self._button(path_row, "Alterar", self._choose_output, compact=True)
-        self.browse_button.grid(row=0, column=1, padx=(7, 0))
-        self._locked_widgets.append(self.browse_button)
-
-        progress = tk.Frame(settings_card, bg=c["sky_light"], padx=12, pady=8)
-        progress.grid(row=6, column=0, sticky="ew", padx=18, pady=(0, 9))
-        progress.columnconfigure(0, weight=1)
-        self._label(progress, textvariable=self.status_var, font=(UI_FONT_STRONG, 10),
-                    anchor="w", wraplength=285).grid(row=0, column=0, sticky="ew")
-        self._label(progress, textvariable=self.progress_label_var, font=(UI_FONT, 9),
-                    fg=c["water_dark"]).grid(row=1, column=1, padx=(9, 0), pady=(8, 0))
-        self.progress_bar = ttk.Progressbar(progress, variable=self.progress_var, maximum=100,
-                                            style="AquaConvert.Horizontal.TProgressbar")
-        self.progress_bar.grid(row=1, column=0, sticky="ew", pady=(8, 0))
-
-        actions = tk.Frame(settings_card, bg=c["white"])
-        actions.grid(row=7, column=0, sticky="ew", padx=18, pady=(0, 11))
-        actions.columnconfigure(0, weight=1)
-        self.start_button = self._button(actions, "Converter arquivos", self.start, primary=True)
-        self.start_button.grid(row=0, column=0, sticky="ew")
-        self.start_button.configure(state="disabled")
-        self.stop_button = self._button(actions, "Parar", self.stop, danger=True)
-        self.stop_button.grid(row=0, column=1, padx=(8, 0))
-        self.stop_button.configure(state="disabled")
-        self.open_button = self._button(settings_card, "Abrir pasta de saída  ↗", self._open_output, compact=True)
-        self.open_button.grid(row=9, column=0, sticky="ew", padx=18, pady=(0, 12))
+        self.bar = ActionBar(kit, self.page, Path.home() / "Downloads" / "AquaLink Convertidos", "Converter", self.start, self.stop)
         self._mode_changed()
-
-    def configure_styles(self):
-        c = self.colors
-        style = ttk.Style(self)
-        style.configure("AquaConvert.Treeview", background=c["panel"], fieldbackground=c["panel"],
-                        foreground=c["navy"], rowheight=34, font=(UI_FONT, 10), borderwidth=0,
-                        bordercolor=c["line"], lightcolor=c["line"], darkcolor=c["line"])
-        style.configure("AquaConvert.Treeview.Heading", background=c["panel_alt"], foreground=c["muted"],
-                        font=(UI_FONT_STRONG, 9), relief="flat")
-        style.map("AquaConvert.Treeview", background=[("selected", c["tree_selection"])],
-                  foreground=[("selected", c["navy"])])
-        style.configure("AquaConvert.Horizontal.TProgressbar", troughcolor=c["panel_alt"],
-                        background=c["lime"], lightcolor=c["lime"], darkcolor=c["lime_dark"],
-                        bordercolor=c["panel_alt"], thickness=9)
-        if hasattr(self, "files_tree"):
-            self.files_tree.tag_configure("done", foreground=c["success"])
-            self.files_tree.tag_configure("error", foreground=c["danger"])
+        self._queue_changed()
 
     def _choose_files(self):
         if self.is_running:
             return
-        paths = filedialog.askopenfilenames(parent=self.winfo_toplevel(), title="Adicionar vídeos ou áudios",
+        paths = filedialog.askopenfilenames(parent=self.page.winfo_toplevel(), title="Adicionar arquivos",
                                             filetypes=[("Vídeo e áudio", "*.mkv *.mp4 *.webm *.mov *.avi *.gif *.m4v *.ts *.mts *.m2ts *.mpg *.mpeg *.flv *.wmv *.mp3 *.m4a *.wav *.flac *.aac *.ogg *.opus *.aif *.aiff *.wma"),
                                                        ("Todos os arquivos", "*.*")])
         self.add_files(paths)
 
     def add_files(self, paths):
-        """Add paths from a picker or a future drag-and-drop integration."""
         if self.is_running:
             return
         known = {os.path.normcase(str(item["path"])) for item in self._items.values()}
@@ -273,9 +97,9 @@ class ConverterPanel(tk.Frame):
             known.add(key)
             self._next_id += 1
             item_id = str(self._next_id)
-            self._items[item_id] = {"path": path, "output": None}
+            self._items[item_id] = {"path": path}
             self.files_tree.insert("", "end", iid=item_id, values=(path.name, path.suffix.lstrip(".").upper() or "—", "Na fila"))
-        self._refresh_count()
+        self._queue_changed()
 
     def _remove_selected(self):
         if self.is_running:
@@ -283,119 +107,84 @@ class ConverterPanel(tk.Frame):
         for item_id in self.files_tree.selection():
             self._items.pop(item_id, None)
             self.files_tree.delete(item_id)
-        self._refresh_count()
+        self._queue_changed()
 
     def _clear_files(self):
         if self.is_running:
             return
         self.files_tree.delete(*self.files_tree.get_children())
         self._items.clear()
-        self._refresh_count()
+        self._queue_changed()
 
-    def _refresh_count(self):
+    def _queue_changed(self):
+        """The list was edited: forget the previous result."""
         count = len(self._items)
-        self.count_var.set(f"{count} arquivo{'s' if count != 1 else ''} na fila" if count else "Nenhum arquivo na fila")
-        if count:
-            self.empty_state.place_forget()
-        else:
-            self.empty_state.place(relx=0.48, rely=0.56, anchor="center")
-        self.start_button.configure(state="normal" if count and not self.is_running else "disabled")
-        if not self.is_running:
-            self.start_button.configure(text=f"Converter {count} arquivo{'s' if count != 1 else ''}" if count else "Converter arquivos")
+        self.problem = ""
+        self.bar.progress_var.set(0)
+        self.bar.say(f"{plural(count, 'arquivo', 'arquivos')} na lista" if count else "Nenhum arquivo na lista")
+        self.kit.show_empty(self.files_tree)
+        self._refresh()
+        self.on_busy()
+
+    def _refresh(self):
+        busy, count = self.is_running, len(self._items)
+        self.bar.set_busy(busy, bool(count))
+        self.bar.start_button.configure(text=f"Converter {plural(count, 'arquivo', 'arquivos')}" if count else "Converter")
+        idle = "disabled" if busy else "normal"
+        for control in (self.add_button, self.copy_check, *self.mode_buttons):
+            control.configure(state=idle)
+        self.clear_button.configure(state=idle if count else "disabled")
+        self.remove_button.configure(state=idle if self.files_tree.selection() else "disabled")
+        self.format_combo.configure(state="disabled" if busy else "readonly")
+        # Quality still controls the audio bitrate while video is copied.
+        fixed = self.format_var.get() in ("WAV", "FLAC", "AIFF")
+        self.quality_combo.configure(state="disabled" if busy or fixed else "readonly")
 
     def _mode_changed(self):
-        video = self.mode_var.get() == "video"
-        formats = self.VIDEO_FORMATS if video else self.AUDIO_FORMATS
+        formats = self.VIDEO_FORMATS if self.mode_var.get() == "video" else self.AUDIO_FORMATS
         self.format_combo.configure(values=formats)
         if self.format_var.get() not in formats:
             self.format_var.set(formats[0])
-        if video:
-            self.copy_frame.grid()
-        else:
-            self.copy_var.set(False)
-            self.copy_frame.grid_remove()
         self._format_changed()
 
     def _format_changed(self):
-        hints = {"MP4": "MP4 · vídeo H.264 + áudio AAC", "MKV": "MKV · vídeo H.264 + áudio AAC",
-                 "MOV": "MOV · vídeo H.264 + áudio AAC", "WEBM": "WebM · vídeo VP9 + áudio Opus",
-                 "AVI": "AVI · vídeo MPEG-4 + áudio MP3", "GIF": "GIF · sem áudio; qualidade ajusta tamanho/FPS",
-                 "M4A": "M4A · áudio AAC, compacto e compatível", "MP3": "MP3 · áudio para ouvir em qualquer lugar",
-                 "WAV": "WAV · áudio PCM sem compressão", "FLAC": "FLAC · áudio com compressão sem perdas",
-                 "AAC": "AAC · áudio compacto em arquivo ADTS", "OGG": "OGG · áudio Vorbis",
-                 "OPUS": "Opus · áudio compacto, 48 kHz", "AIFF": "AIFF · áudio PCM sem compressão",
-                 "WMA": "WMA · Windows Media Audio, 44,1 kHz"}
-        can_copy = self.mode_var.get() == "video" and self.format_var.get() != "GIF"
-        if can_copy:
-            self.copy_frame.grid()
+        fmt = self.format_var.get()
+        if self.mode_var.get() == "video" and fmt != "GIF":
+            self.copy_check.grid()
         else:
             self.copy_var.set(False)
-            self.copy_frame.grid_remove()
-        hint = hints[self.format_var.get()]
-        if self.copy_var.get() and can_copy:
-            audio_codec = {"WEBM": "Opus", "AVI": "MP3"}.get(self.format_var.get(), "AAC")
-            hint = f"{self.format_var.get()} · vídeo original se compatível + {audio_codec}"
+            self.copy_check.grid_remove()
+        hint = self.CODECS[fmt]
+        if self.copy_var.get():
+            hint = f"Vídeo original, se compatível, e áudio {({'WEBM': 'Opus', 'AVI': 'MP3'}).get(fmt, 'AAC')}"
         self.format_hint.configure(text=hint)
-        self._update_quality_state()
-
-    def _copy_changed(self):
-        self._format_changed()
-
-    def _update_quality_state(self):
-        # Quality continues to control audio bitrate while video is copied.
-        quality_enabled = not self.is_running and self.format_var.get() not in ("WAV", "FLAC", "AIFF")
-        self.quality_combo.configure(state="readonly" if quality_enabled else "disabled")
-
-    def _choose_output(self):
-        if self.is_running:
-            return
-        directory = filedialog.askdirectory(parent=self.winfo_toplevel(), title="Pasta dos arquivos convertidos",
-                                             initialdir=self.output_var.get(), mustexist=False)
-        if directory:
-            self.output_var.set(directory)
-
-    def _open_output(self):
-        directory = Path(self.output_var.get())
-        try:
-            directory.mkdir(parents=True, exist_ok=True)
-            open_folder(str(directory))
-        except OSError as exc:
-            messagebox.showerror("Pasta de saída", f"Não foi possível abrir a pasta.\n\n{exc}", parent=self.winfo_toplevel())
+        self._refresh()
 
     def _set_busy(self, busy):
         self.is_running = busy
-        for widget in self._locked_widgets:
-            widget.configure(state="disabled" if busy else "normal")
-        self.format_combo.configure(state="disabled" if busy else "readonly")
-        self._update_quality_state()
-        self.stop_button.configure(state="normal" if busy else "disabled")
-        self._refresh_count()
-        if self.on_busy:
-            self.on_busy(busy)
+        self._refresh()
+        self.on_busy()
 
     def start(self):
         if self.is_running or not self._items:
             return
+        folder = self.bar.folder()
+        if folder is None:
+            return
         settings = ConversionSettings(output_format=self.format_var.get().lower(),
                                       quality=self.QUALITIES[self.quality_var.get()],
                                       copy_video=self.copy_var.get() and self.mode_var.get() == "video")
-        output_dir = Path(self.output_var.get())
         batch = [(item_id, entry["path"]) for item_id, entry in self._items.items()]
-        self._total = len(batch)
-        self._completed = 0
+        self._total, self.problem = len(batch), ""
         self._cancel.clear()
-        self.progress_var.set(0)
-        self.progress_label_var.set("0%")
-        self.status_var.set(f"Preparando 1 de {self._total}…")
+        self.bar.progress_var.set(0)
+        self.bar.say("Preparando…")
         for item_id, _ in batch:
             self.files_tree.set(item_id, "status", "Na fila")
             self.files_tree.item(item_id, tags=())
-            self._items[item_id]["output"] = None
-        self._append_log(f"Iniciando {self._total} arquivo(s) → {settings.output_format.upper()}.")
         self._set_busy(True)
-        self._worker = threading.Thread(target=self._run_batch, args=(batch, output_dir, settings), daemon=True,
-                                        name="AquaLinkConverter")
-        self._worker.start()
+        threading.Thread(target=self._run_batch, args=(batch, Path(folder), settings), daemon=True,
+                         name="AquaLinkConverter").start()
 
     def _run_batch(self, batch, output_dir, settings):
         succeeded = failed = 0
@@ -422,87 +211,56 @@ class ConverterPanel(tk.Frame):
     def stop(self):
         if self.is_running:
             self._cancel.set()
-            self.stop_button.configure(state="disabled")
-            self.status_var.set("Parando a conversão…")
-
-    def shutdown(self):
-        """Request cancellation; callers may wait until is_running becomes False."""
-        self.stop()
-        return not self.is_running
-
-    def _append_log(self, line):
-        self.log_text.configure(state="normal")
-        self.log_text.insert("end", str(line).strip() + "\n")
-        if int(self.log_text.index("end-1c").split(".")[0]) > 300:
-            self.log_text.delete("1.0", "51.0")
-        self.log_text.see("end")
-        self.log_text.configure(state="disabled")
+            self.bar.stop_button.configure(state="disabled")
+            self.bar.say("Parando…")
 
     def _poll_events(self):
         # Limit work per tick so even very chatty subprocesses cannot freeze Tk.
         for _ in range(150):
             try:
-                event = self._events.get_nowait()
+                kind, *data = self._events.get_nowait()
             except queue.Empty:
                 break
-            kind = event[0]
             if kind == "begin":
-                _, item_id, index, name = event
-                self.status_var.set(f"Convertendo {index} de {self._total}")
-                self.progress_var.set(0)
-                self.progress_label_var.set("0%")
-                self.files_tree.set(item_id, "status", "Convertendo…")
+                item_id, self._index, _name = data
+                self._show_progress(item_id, 0)
                 self.files_tree.see(item_id)
-                self._append_log(f"{index}/{self._total} · {name}")
             elif kind == "progress":
-                _, item_id, percent = event
-                percent = max(0.0, min(100.0, float(percent)))
-                self.progress_var.set(percent)
-                self.progress_label_var.set(f"{percent:.0f}%")
-                self.files_tree.set(item_id, "status", f"{percent:.0f}%")
+                self._show_progress(data[0], max(0.0, min(100.0, float(data[1]))))
             elif kind == "log":
-                self._append_log(event[1])
+                self.log.add(data[0])
             elif kind == "success":
-                _, item_id, output = event
-                self._completed += 1
-                self._items[item_id]["output"] = output
+                item_id, output = data
                 self.files_tree.set(item_id, "status", "Concluído")
                 self.files_tree.item(item_id, tags=("done",))
-                self._append_log(f"Salvo: {output}")
-                self.progress_var.set(100)
-                self.progress_label_var.set("100%")
+                self.log.add(f"Salvo em {output}")
+                self.bar.progress_var.set(100)
             elif kind == "error":
-                _, item_id, error = event
-                self._completed += 1
+                item_id, error = data
                 self.files_tree.set(item_id, "status", "Falhou")
                 self.files_tree.item(item_id, tags=("error",))
-                self._append_log(f"{self._items[item_id]['path'].name}: {error}")
+                self.log.add(f"{self._items[item_id]['path'].name}: {error}")
             elif kind == "cancelled":
-                self.files_tree.set(event[1], "status", "Cancelado")
+                self.files_tree.set(data[0], "status", "Cancelado")
             elif kind == "finished":
-                _, succeeded, failed, cancelled = event
-                if cancelled:
-                    for item_id in self._items:
-                        if self.files_tree.set(item_id, "status") == "Na fila":
-                            self.files_tree.set(item_id, "status", "Não iniciado")
-                    result = f"Interrompido · {succeeded} de {self._total} convertido(s)"
-                elif failed:
-                    result = f"{succeeded} convertido(s) · {failed} falha(s)"
-                else:
-                    result = f"Pronto! {succeeded} de {self._total} convertido(s)"
-                self.status_var.set(result)
-                self._append_log(result + ".")
-                self._set_busy(False)
-        if self.is_running:
-            self.count_var.set(f"{self._completed} de {self._total} finalizados")
-        self._poll_id = self.after(100, self._poll_events)
+                self._finish(*data)
+        self.page.after(100, self._poll_events)
 
-    def _on_destroy(self, event):
-        if event.widget is self:
-            self._cancel.set()
-            if self._poll_id is not None:
-                try:
-                    self.after_cancel(self._poll_id)
-                except tk.TclError:
-                    pass
-                self._poll_id = None
+    def _show_progress(self, item_id, percent):
+        self.bar.progress_var.set(percent)
+        self.files_tree.set(item_id, "status", f"{percent:.0f}%")
+        if not self._cancel.is_set():
+            self.bar.say(f"Convertendo {self._index} de {self._total} · {percent:.0f}%")
+
+    def _finish(self, succeeded, failed, cancelled):
+        result = plural(succeeded, "arquivo convertido", "arquivos convertidos")
+        if cancelled:
+            for item_id in self._items:
+                if self.files_tree.set(item_id, "status") == "Na fila":
+                    self.files_tree.set(item_id, "status", "Não iniciado")
+            result = f"Interrompido · {result}"
+        if failed:
+            result += f" · {plural(failed, 'falhou', 'falharam')}"
+            self.problem = f"Conversão: {plural(failed, 'arquivo falhou', 'arquivos falharam')}"
+        self.bar.say(result, "danger" if failed else "text" if cancelled else "success")
+        self._set_busy(False)

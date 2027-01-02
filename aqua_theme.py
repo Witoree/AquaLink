@@ -1,38 +1,32 @@
-"""Aqua day/night palettes and in-place Tk recoloring."""
+"""Aqua day and night palettes, and the saved choice between them."""
 import json
 import os
 from pathlib import Path
 import tempfile
-import tkinter as tk
 from platform_support import app_data_dir
 
+# Every color has a role. Text roles keep at least 4.5:1 over bg, panel and field.
 LIGHT = {
-    'sky':'#bcecf1', 'sky_light':'#e8f7f8', 'water':'#008ca0', 'water_dark':'#006f83',
-    'lime':'#20b69f', 'lime_dark':'#168575', 'sun':'#ffd68a', 'bg':'#edf5f7',
-    'panel':'#fbfeff', 'panel_alt':'#e6f1f4', 'white':'#ffffff', 'line':'#cddfe5',
-    'navy':'#173345', 'muted':'#526e7d', 'success':'#238b71', 'danger':'#c3415b',
-    'console':'#f0f7f9', 'on_accent':'#ffffff', 'primary':'#008ca0',
-    'primary_hover':'#006f83', 'footer':'#e0edf1', 'footer_text':'#506e7c',
-    'disabled':'#8fa5ad', 'danger_hover':'#ffe7ec', 'tab':'#e2edf1',
-    'glass':'#f4fafb', 'progress_glow':'#73dccb', 'selection':'#c4f1f7',
-    'tree_selection':'#bdeaf5', 'console_text':'#3d6171',
-    'header_top':'#effcff','header_bottom':'#73cbe4','hill':'#8ac969',
-    'wave':'#3ab5ce','wave_glow':'#b0f2f3','bubble':'#ffffff','bubble_glow':'#f3ffff',
-    'orb_outer':'#49adc8','orb':'#0697bd','orb_edge':'#80d9e9','orb_shine':'#8cdef0','orb_glow':'#9aefb2',
+    'bg': '#e3f1f7', 'panel': '#f9fdfe', 'field': '#ffffff', 'line': '#a9cbd8',
+    'text': '#12313f', 'muted': '#45616e', 'accent': '#00667a', 'disabled': '#78909a',
+    'success': '#1d7046', 'danger': '#b02a46', 'selection': '#bfe6f2', 'heading': '#dcedf4',
+    'primary_light': '#0f7c92', 'primary': '#00687d', 'primary_deep': '#005a6d',
+    'primary_glow': '#35c3cf', 'primary_edge': '#004a5a', 'on_primary': '#ffffff',
+    'glass_top': '#ffffff', 'glass': '#eef7fb', 'glass_low': '#d9ebf3', 'glass_glow': '#effafd',
+    'glass_edge': '#8fb9c9', 'leaf_light': '#a5dc6c', 'leaf': '#5cb031', 'leaf_deep': '#43911f',
+    'sky_top': '#f3fcff', 'sky_low': '#8fd6ec', 'hill': '#8ac969', 'hill_low': '#5fae4a',
+    'wave': '#3ab5ce', 'wave_low': '#1489ab', 'glow': '#ffffff',
 }
 DARK = {
-    'sky':'#173d50', 'sky_light':'#1b3c4e', 'water':'#3cc9d5', 'water_dark':'#75dbe3',
-    'lime':'#5bd4bc', 'lime_dark':'#369f89', 'sun':'#f5d68c', 'bg':'#0d202d',
-    'panel':'#142e3e', 'panel_alt':'#1d3d50', 'white':'#193647', 'line':'#2a4d60',
-    'navy':'#edf7fc', 'muted':'#a4becd', 'success':'#72d7b7', 'danger':'#ff9bac',
-    'console':'#102736', 'on_accent':'#f7fdff', 'primary':'#087f96',
-    'primary_hover':'#0a97ad', 'footer':'#102532', 'footer_text':'#9db8c8',
-    'disabled':'#799aab', 'danger_hover':'#513c53', 'tab':'#142c3c',
-    'glass':'#183445', 'progress_glow':'#ade8c8', 'selection':'#306b83',
-    'tree_selection':'#316f87', 'console_text':'#a6c9d6',
-    'header_top':'#113147','header_bottom':'#28607a','hill':'#397b70',
-    'wave':'#1c5c76','wave_glow':'#56a1b3','bubble':'#669eaf','bubble_glow':'#9fcbd6',
-    'orb_outer':'#32809b','orb':'#126783','orb_edge':'#71baca','orb_shine':'#52a7c0','orb_glow':'#90e3c3',
+    'bg': '#0c1f2b', 'panel': '#132c3a', 'field': '#0f2431', 'line': '#2f5468',
+    'text': '#eaf6fb', 'muted': '#a3bfcd', 'accent': '#79dbe6', 'disabled': '#6f8d9c',
+    'success': '#86d9a2', 'danger': '#ff9dad', 'selection': '#1c475a', 'heading': '#1b3b4c',
+    'primary_light': '#187f93', 'primary': '#066b80', 'primary_deep': '#045a6c',
+    'primary_glow': '#3cc4d0', 'primary_edge': '#54aebd', 'on_primary': '#ffffff',
+    'glass_top': '#2b4a5a', 'glass': '#244455', 'glass_low': '#1b3949', 'glass_glow': '#2b5266',
+    'glass_edge': '#487084', 'leaf_light': '#a5dc6c', 'leaf': '#5cb031', 'leaf_deep': '#43911f',
+    'sky_top': '#0b2230', 'sky_low': '#1f566e', 'hill': '#2f7a5c', 'hill_low': '#1f5a4a',
+    'wave': '#1f7f9c', 'wave_low': '#10506a', 'glow': '#8fd8ea',
 }
 
 def preferences_path():
@@ -69,55 +63,3 @@ def save_theme(name):
         if temporary:
             try: os.unlink(temporary)
             except OSError: pass
-
-_OPTIONS = ('background','foreground','activebackground','activeforeground',
-            'disabledforeground','disabledbackground','readonlybackground',
-            'selectbackground','selectforeground','selectcolor','insertbackground',
-            'highlightbackground','highlightcolor')
-
-def color_role(value, option, palette, widget):
-    value = str(value).lower()
-    if value in ('#8da8b0', '#8fa5ad'):
-        return 'disabled'
-    # Distinguish the original white surfaces from lettering on colored buttons.
-    if value == palette['white'] and option in ('foreground','activeforeground','insertbackground'):
-        return 'on_accent'
-    if value == palette['navy'] and option == 'background':
-        return 'footer'
-    if option in ('background','activebackground') and isinstance(widget, tk.Button):
-        if value in (palette['water'], palette['water_dark']):
-            return 'primary_hover' if option == 'activebackground' else 'primary'
-    if value in (palette['water_dark'], palette['water']) and option == 'background':
-        return 'primary'
-    return next((role for role, color in palette.items() if color.lower() == value), None)
-
-class WidgetPalette:
-    def __init__(self, root):
-        self.bindings = []
-        def visit(widget):
-            for option in _OPTIONS:
-                try:
-                    role = color_role(widget.cget(option), option, LIGHT, widget)
-                    if role:
-                        self.bindings.append([widget, option, role])
-                except tk.TclError:
-                    pass
-            for child in widget.winfo_children(): visit(child)
-        visit(root)
-
-    def apply(self, old, new):
-        for binding in self.bindings:
-            widget, option, role = binding
-            try:
-                current = str(widget.cget(option)).lower()
-                # Status indicators can change while downloads/conversions run.
-                if current != old[role].lower():
-                    role = color_role(current, option, old, widget) or role
-                    binding[2] = role
-                widget.configure(**{option: new[role]})
-                if option == 'background' and hasattr(widget, 'normal_bg'):
-                    widget.normal_bg = new[role]
-                if option == 'activebackground' and hasattr(widget, 'hover_bg'):
-                    widget.hover_bg = new[role]
-            except tk.TclError:
-                pass

@@ -14,7 +14,7 @@ for name in tool_names:
 a = Analysis(
     [str(source / "video_url_to_mp4_app.py")], pathex=[str(source)],
     datas=[(str(source / name), ".") for name in ("aqualink.ico", "aqualink.png", "browser_media_probe.cjs")],
-    hiddenimports=["tkinter", "tkinter.ttk", "tkinter.filedialog", "tkinter.messagebox"],
+    hiddenimports=["tkinter", "tkinter.ttk", "tkinter.filedialog", "tkinter.messagebox", "PIL._tkinter_finder"],
 )
 a.datas += [(name, str(tools / name), "DATA") for name in tool_names]
 # Libraries from the build machine would require its recent glibc on every other

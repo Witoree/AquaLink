@@ -5,7 +5,7 @@ from pathlib import Path
 
 source = Path(SPECPATH).resolve()
 tools = Path(os.environ.get("AQUALINK_TOOLS", source / "bin")).resolve()
-bundle_name = os.environ.get("AQUALINK_BUNDLE_NAME", "AquaLink-7.2.0")
+bundle_name = os.environ.get("AQUALINK_BUNDLE_NAME", "AquaLink-8.0.0")
 tool_names = ("yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "node.exe")
 for name in tool_names:
     if not (tools / name).is_file():
@@ -15,7 +15,7 @@ a = Analysis(
     [str(source / "video_url_to_mp4_app.py")], pathex=[str(source)],
     binaries=[(str(tools / name), ".") for name in tool_names],
     datas=[(str(source / name), ".") for name in ("aqualink.ico", "aqualink.png", "browser_media_probe.cjs")],
-    hiddenimports=["tkinter", "tkinter.ttk", "tkinter.filedialog", "tkinter.messagebox"],
+    hiddenimports=["tkinter", "tkinter.ttk", "tkinter.filedialog", "tkinter.messagebox", "PIL._tkinter_finder"],
     hookspath=[], hooksconfig={}, runtime_hooks=[], excludes=[],
     noarchive=False, optimize=0,
 )

@@ -91,7 +91,7 @@ def probe_media(ffprobe, path, cancel_event=None) -> dict:
                 continue
         _check_cancel(cancel_event)
         if process.returncode:
-            raise ConversionError(f"Não foi possível ler {source.name}:\n{output.strip()[-5000:]}")
+            raise ConversionError(f"Não foi possível ler {source.name}. O arquivo pode estar danificado ou não ser de mídia.")
         try:
             info = json.loads(output)
         except (ValueError, TypeError) as exc:

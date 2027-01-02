@@ -1,12 +1,12 @@
 VSVersionInfo(
-  ffi=FixedFileInfo(filevers=(7, 2, 0, 0), prodvers=(7, 2, 0, 0), mask=0x3f,
+  ffi=FixedFileInfo(filevers=(8, 0, 0, 0), prodvers=(8, 0, 0, 0), mask=0x3f,
     flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[StringFileInfo([StringTable('041604b0', [
     StringStruct('CompanyName', 'AquaLink'),
     StringStruct('FileDescription', 'AquaLink — baixar, converter e comprimir'),
-    StringStruct('FileVersion', '7.2.0'),
+    StringStruct('FileVersion', '8.0.0'),
     StringStruct('InternalName', 'AquaLink'),
     StringStruct('OriginalFilename', 'AquaLink.exe'),
     StringStruct('ProductName', 'AquaLink'),
-    StringStruct('ProductVersion', '7.2.0')])]),
+    StringStruct('ProductVersion', '8.0.0')])]),
     VarFileInfo([VarStruct('Translation', [1046, 1200])])])
