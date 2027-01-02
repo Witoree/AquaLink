@@ -1,4 +1,4 @@
-AquaLink 7.1.0 — reconstruir no Windows
+AquaLink 7.2.0 — reconstruir no Windows
 
 Este pacote contém os fontes de produção, os ícones e os avisos de licenças.
 Não contém executáveis de terceiros, ambientes Python, caches ou ferramentas
@@ -55,7 +55,7 @@ Mais opções:
    build_portable.bat --help
    --output-root "D:\Entregas"   destino dos resultados
    --work-root "D:\Builds"       destino dos intermediários
-   --stem AquaLink-7.1.0            nome-base do pacote
+   --stem AquaLink-7.2.0            nome-base do pacote
    --csc "D:\DotNet\csc.exe"      compilador do .NET Framework alternativo
 
 Cada execução cria uma nova subpasta identificada por data e código único
@@ -64,11 +64,11 @@ apagado. Uma compilação que falhar deixa os arquivos para diagnóstico.
 
 RESULTADOS
 
-release\<identificador>\AquaLink-7.1.0\AquaLink.exe
+release\<identificador>\AquaLink-7.2.0\AquaLink.exe
    Aplicativo portátil; mantenha a pasta completa, incluindo _internal.
-release\<identificador>\AquaLink-7.1.0-portable.zip
+release\<identificador>\AquaLink-7.2.0-portable.zip
    A mesma pasta pronta para extrair em outro local.
-release\<identificador>\AquaLink-7.1.0.exe
+release\<identificador>\AquaLink-7.2.0.exe
    Lançador opcional com o pacote incorporado. Na primeira abertura, confere
    os hashes e prepara os arquivos em %LOCALAPPDATA%\AquaLink\app. As próximas
    aberturas reutilizam esses arquivos, evitando extrair tudo a cada vez.
@@ -80,7 +80,7 @@ workflow, que gera o lançador com cache e a opção portátil.
 
 CONFERIR O RESULTADO
 
-Abra o aplicativo, confirme a versão 7.1.0 no rodapé e teste a troca de tema,
+Abra o aplicativo, confirme a versão 7.2.0 no rodapé e teste a troca de tema,
 somente áudio, somente vídeo, conversor, criação de GIFs e compressão em lote
 com mídia local de teste. Verifique se os MP4 ficam dentro do limite. Confirme
 que a segunda abertura reutiliza os arquivos preparados. Para verificar a

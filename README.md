@@ -1,18 +1,20 @@
 <img src="aqualink.png" width="96" alt="Ícone do AquaLink">
 
-# AquaLink 7.1.0
+# AquaLink 7.2.0
 
 Aplicativo para Windows e Linux que baixa mídia autorizada, converte arquivos de vídeo e áudio, monta GIFs a partir de fotos e comprime vídeos em lote. Na versão 7, o AquaLink também pode procurar mídia pública carregada por um player incorporado no Chrome, no Chromium, no Edge ou no Brave.
 
 [Manual de uso](README.txt) · [Compilar no Windows](BUILD.txt) · [Versões anteriores](#versões) · [Componentes externos](THIRD_PARTY.txt)
 
+Links do Reddit funcionam sem conta e sem escolher sessão do navegador, desde que o post seja público: endereço completo, `redd.it`, `v.redd.it` ou o link de compartilhar do aplicativo.
+
 ## Instalar no Linux
 
-Baixe `AquaLink-7.1.0-linux-x86_64.tar.gz` na página de [versões](https://github.com/Witoree/AquaLink/releases). O pacote já inclui Python, yt-dlp, FFmpeg e Node.js.
+Baixe `AquaLink-7.2.0-linux-x86_64.tar.gz` na página de [versões](https://github.com/Witoree/AquaLink/releases). O pacote já inclui Python, yt-dlp, FFmpeg e Node.js.
 
 ```sh
-tar xf AquaLink-7.1.0-linux-x86_64.tar.gz
-./AquaLink-7.1.0-linux-x86_64/install.sh
+tar xf AquaLink-7.2.0-linux-x86_64.tar.gz
+./AquaLink-7.2.0-linux-x86_64/install.sh
 ```
 
 O script instala para o seu usuário em `~/.local/opt/AquaLink`, sem sudo, e cria o atalho no menu. Para remover, execute `~/.local/opt/AquaLink/install.sh --remove`. As preferências e o motor atualizado ficam em `~/.local/share/AquaLink`.
@@ -54,6 +56,7 @@ A branch `main` contém a versão mais recente. Clique no número para navegar p
 
 | Versão | Destaque | Código |
 | --- | --- | --- |
+| [7.2.0](https://github.com/Witoree/AquaLink/tree/v7.2.0) | Vídeos de posts públicos do Reddit sem login. | [ZIP](https://github.com/Witoree/AquaLink/archive/refs/heads/v7.2.0.zip) |
 | [7.1.0](https://github.com/Witoree/AquaLink/tree/v7.1.0) | Versão para Linux. | [ZIP](https://github.com/Witoree/AquaLink/archive/refs/heads/v7.1.0.zip) |
 | [7.0.0](https://github.com/Witoree/AquaLink/tree/v7.0.0) | Busca de mídia pública em players incorporados pelo Chrome ou Edge. | [ZIP](https://github.com/Witoree/AquaLink/archive/refs/heads/v7.0.0.zip) |
 | [6.1.0](https://github.com/Witoree/AquaLink/tree/v6.1.0) | Compressão em lote por limite de tamanho. Código reconstituído. | [ZIP](https://github.com/Witoree/AquaLink/archive/refs/heads/v6.1.0.zip) |

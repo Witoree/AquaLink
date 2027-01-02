@@ -42,7 +42,7 @@ O lançador usa .NET Framework fornecido pelo Windows; não inclui um runtime
 Pillow 12.3.0: processamento de imagens, licença MIT-CMU e avisos incluídos.
 https://python-pillow.org/ — licenses/Pillow-LICENSE.txt
 
-PACOTE LINUX 7.1.0
+PACOTE LINUX 7.2.0
 yt-dlp nightly 2026.12.22.232701 (yt-dlp_linux):
 https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/tag/2026.12.22.232701
 Node.js 24.24.0: https://nodejs.org/dist/v24.24.0/ — licenses/Node-linux-LICENSE.txt

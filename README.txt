@@ -1,7 +1,9 @@
-AQUALINK 7.1.0
+AQUALINK 7.2.0
 Baixar e converter, no seu computador.
 
 NOVIDADES
+- Reddit: vídeos de posts públicos são baixados sem conta e sem sessão do
+  navegador. Posts removidos, privados ou restritos continuam exigindo sessão.
 - Versão para Linux de 64 bits, com instalador por usuário.
 - Busca no Chrome ou no Edge por mídia pública carregada em players incorporados
   quando o motor não reconhece o endereço da página.
@@ -25,13 +27,13 @@ Também é possível abrir ./AquaLink direto da pasta extraída.
 Preferências e motor atualizado ficam em ~/.local/share/AquaLink.
 Para desinstalar: ~/.local/opt/AquaLink/install.sh --remove
 
-EXE: abra AquaLink-7.1.0.exe. Na primeira vez, ele prepara os arquivos em
+EXE: abra AquaLink-7.2.0.exe. Na primeira vez, ele prepara os arquivos em
 %LOCALAPPDATA%\AquaLink\app. Uma pequena janela mostra o andamento.
 Nas próximas aberturas, os arquivos prontos são reutilizados.
 Não exige instalar Python e não exige acesso de administrador.
 
 ZIP PORTÁTIL: extraia o ZIP inteiro e abra AquaLink.exe dentro da pasta
-AquaLink-7.1.0. Mantenha a pasta _internal junto ao executável.
+AquaLink-7.2.0. Mantenha a pasta _internal junto ao executável.
 A versão ZIP já está descompactada após extração e abre diretamente.
 
 BAIXAR

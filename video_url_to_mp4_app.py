@@ -20,6 +20,7 @@ from download_errors import friendly_error as describe_download_error
 from engine_support import detect_js_runtime, ensure_managed_engine, download_official_engine
 from browser_media import browser_candidates, find_chromium
 from browser_session import SESSION_OPTIONS, session_arguments
+from reddit_support import allow_silent, find_public_video, is_reddit_url
 from window_chrome import apply_window_chrome
 from startup_support import start_startup_worker
 from platform_support import (MONO_FONT, UI_FONT, UI_FONT_STRONG,
@@ -30,7 +31,7 @@ APP_STARTED_AT = time.perf_counter()
 
 
 APP_NAME = "AquaLink"
-APP_VERSION = "7.1.0"
+APP_VERSION = "7.2.0"
 APP_TITLE = f"{APP_NAME} {APP_VERSION} — baixar, converter e comprimir"
 
 VIDEO_MODE = "Vídeo + áudio (MP4)"
@@ -52,6 +53,7 @@ PLATFORMS = (
     ("TikTok", ("tiktok.com",)),
     ("Instagram", ("instagram.com",)),
     ("X / Twitter", ("x.com", "twitter.com")),
+    ("Reddit", ("reddit.com", "redd.it")),
     ("ZStream", ("zstream.page.gd",)),
 )
 
@@ -516,7 +518,7 @@ class DownloaderApp:
         source.pack(fill="both", expand=True)
         tk.Label(
             source.body,
-            text="YouTube  ·  TikTok  ·  Instagram  ·  X/Twitter  ·  players na web",
+            text="YouTube  ·  TikTok  ·  Instagram  ·  X/Twitter  ·  Reddit  ·  players na web",
             bg=COLORS["panel"], fg=COLORS["muted"], font=(UI_FONT, 9),
         ).pack(anchor="w", pady=(0, 7))
 
@@ -1069,11 +1071,29 @@ class DownloaderApp:
         self, url, out_dir, media_mode, format_selector, audio_format,
         compatible_mp4, embed_metadata, embed_thumbnail, auth_args,
     ):
+        request_args = auth_args
+        hidden_post = False
+        if not auth_args and is_reddit_url(url):
+            self.post_ui("log", "Procurando o vídeo na página pública do Reddit…")
+            found = find_public_video(url, f"AquaLink/{APP_VERSION}")
+            if self.download_cancel.is_set():
+                return []
+            if found:
+                url, request_args = found
+                if media_mode != AUDIO_MODE and is_reddit_url(url):
+                    format_selector = allow_silent(format_selector)
+            else:
+                hidden_post = True
         settings = (out_dir, media_mode, format_selector, audio_format,
                     compatible_mp4, embed_metadata, embed_thumbnail)
         try:
-            return self._run_download(url, *settings, auth_args)
+            return self._run_download(url, *settings, request_args)
         except DownloadFailure as failure:
+            if hidden_post and re.search(r"authentication is required|login required", str(failure), re.IGNORECASE):
+                raise RuntimeError(
+                    "O Reddit não mostra um vídeo público neste link. O post pode ter sido removido ou ser restrito. "
+                    "Se a sua conta tem acesso a ele, escolha a sessão do navegador."
+                ) from failure
             if auth_args or not failure.unsupported_page or self.download_cancel.is_set():
                 raise
 

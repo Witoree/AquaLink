@@ -1,4 +1,7 @@
-"""Offline diagnostic for the distributed executable; never uses real sessions."""
+"""Diagnostic for the distributed executable; never uses real sessions.
+
+It stays offline unless AQUALINK_ONLINE_CHECK holds a public link.
+"""
 import functools
 import http.server
 import io
@@ -137,6 +140,30 @@ def run(app_module, folder, headless=False):
             assert_download(ui, destination, fmt, audio=mode != app_module.VIDEO_ONLY_MODE,
                             video=mode != app_module.AUDIO_MODE, flags=flags)
             report['checks'].append(f'Download and validate {label}')
+        from reddit_support import allow_silent, parse_embed
+        context = json.dumps({'post': {'id': 't3_abc123', 'url': 'https://v.redd.it/fixture12345'}}).replace('"', '&quot;')
+        page = (f'<faceplate-tracker data-faceplate-tracking-context="{context}"><a id="embed-title"><h1>A &amp; B: 100%</h1></a>'
+                '</faceplate-tracker><shreddit-player src="https://v.redd.it/fixture12345/HLSPlaylist.m3u8?a=1"></shreddit-player>')
+        media_url, arguments = parse_embed(page, 'abc123')
+        assert media_url == 'https://v.redd.it/fixture12345/DASHPlaylist.mpd' and 'A & B: 100%' in arguments
+        assert parse_embed(page, 'other') is None and parse_embed('<h1>Not supported post</h1>', 'abc123') is None
+        silent = folder / 'silent.mp4'
+        subprocess.run([ui.ffmpeg_path, '-v', 'error', '-y', '-i', str(fixture), '-c', 'copy', '-an', str(silent)],
+                       check=True, creationflags=flags)
+        destination = folder / 'reddit'
+        destination.mkdir(exist_ok=True)
+        ui._run_download(f'{origin}/silent.mp4', str(destination), app_module.VIDEO_MODE, allow_silent('bv*+ba/b'),
+                         'm4a', True, True, False, arguments)
+        assert_download(ui, destination, 'mp4', audio=False, video=True, flags=flags)
+        assert '[abc123]' in next(destination.glob('*.mp4')).name
+        report['checks'].append('Public Reddit page parsing, file name and silent video')
+        online = os.environ.get('AQUALINK_ONLINE_CHECK')  # optional public link with picture and sound
+        if online:
+            destination = folder / 'online'
+            destination.mkdir(exist_ok=True)
+            ui.download_one(online, str(destination), app_module.VIDEO_MODE, 'bv*+ba/b', 'm4a', True, True, False)
+            assert_download(ui, destination, 'mp4', audio=True, video=True, flags=flags)
+            report['checks'].append('Online download of ' + next(destination.glob('*.mp4')).name)
         from browser_media import find_chromium
         if find_chromium():
             media = folder / 'browser-media'
